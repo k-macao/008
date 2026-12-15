@@ -56,7 +56,7 @@ jobs:
         working-directory: hk-watch-alphalab
         env:
           pushplus_token: ${{ secrets.pushplus_token }}
-          ths_token: ${{ secrets.REFRESH_TOKEN || secrets.ths_token }}
+          ths_token: ${{ secrets.REFRESH_TOKEN }}
           WATCH_FORCE_PUSH: ${{ inputs.force_summary && '1' || '0' }}
         run: |
           if [ "${{ inputs.no_push }}" = "true" ]; then
