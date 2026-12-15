@@ -1,0 +1,45 @@
+# 规则契约：AlphaLab 的 export_rules.py 与 watcher/core/rule_matcher.py 共用
+# 指标名必须出现在 watcher/core/indicator_engine.py 的 SUPPORTED_METRICS 中
+version: "2026.12.15-v1"
+generated_by: "manual-baseline"
+symbols:
+  - code: "07709.HK"
+    name: "南方两倍做多海力士"
+    benchmark: "KRX:000660"
+    allowed_sessions: ["CONTINUOUS_AM", "CONTINUOUS_PM"]
+
+rules:
+  - id: "vol_breakout_vwap"
+    name: "放量突破日内VWAP且波动率确认"
+    enabled: true
+    priority: "HIGH"
+    conditions:
+      - metric: "volume_ratio_20m"      # 过去20分钟成交量 / 历史同时段均量
+        op: ">"
+        value: 2.35
+      - metric: "vwap_deviation_pct"    # (现价 - 日内VWAP) / 日内VWAP * 100
+        op: ">"
+        value: 1.15
+      - metric: "atr_norm_move"         # 当前波动幅度 / 14周期ATR
+        op: ">"
+        value: 1.40
+    anti_spam:
+      cooldown_seconds: 1800            # 触发后30分钟内同规则静默
+      reset_metric: "vwap_deviation_pct"
+      reset_below: 0.40                 # 偏离度回落至0.4%以下才允许下次重新触发
+
+  - id: "underlying_lag_divergence"
+    name: "关联正股异动但杠杆ETF响应滞后"
+    enabled: true
+    priority: "CRITICAL"
+    conditions:
+      - metric: "benchmark_15m_ret_pct"
+        op: ">"
+        value: 1.20
+      - metric: "spread_vs_expected_2x_pct"  # 实际涨幅与理论2倍涨幅的偏离
+        op: "<"
+        value: -0.65
+    anti_spam:
+      cooldown_seconds: 1200
+      reset_metric: "spread_vs_expected_2x_pct"
+      reset_above: -0.20

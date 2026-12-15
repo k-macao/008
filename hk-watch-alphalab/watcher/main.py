@@ -1,0 +1,954 @@
+"""Watcher main loop / one-shot cycle.
+
+CLI examples::
+
+    python -m watcher.main --once
+    python -m watcher.main --loop --interval 60
+    python -m watcher.main --once --force-push --docs-dir docs
+
+The watcher is strictly read-only: it fetches market data, computes causal
+indicators, evaluates pre-approved rules and writes a static dashboard / sends
+a PushPlus/Webhook/Telegram notification.  No broker or order API exists here.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import time
+from datetime import datetime, time as dtime, timedelta
+from html import escape as html_escape
+from pathlib import Path
+from typing import Any
+
+from watcher.collectors.hk_feed import FeedError, HKFeed
+from watcher.config_loader import Instrument, Settings, Watchlist, load_config
+from watcher.core.health_guard import HealthGuard, HealthStatus
+from watcher.core.indicator_engine import IndicatorEngine, InstrumentSpec
+from watcher.core.rule_matcher import RuleMatcher, RuleSet, load_ruleset
+from watcher.core.session_tagger import (
+    HKT,
+    Session,
+    is_continuous_session,
+    session_for,
+    session_label,
+    to_hkt,
+)
+from watcher.models import Alert, Quote, to_jsonable
+from watcher.outputs.dashboard import DISCLAIMER, DashboardBuilder
+from watcher.outputs.notifier import NotificationMessage, Notifier
+
+log = logging.getLogger("hk_watch")
+
+DEFAULT_SLOTS = ["10:15", "13:15", "15:45"]
+
+
+# ---------------------------------------------------------------------------
+# state helpers
+
+
+def _default_state() -> dict[str, Any]:
+    return {
+        "version": 1,
+        "push": {
+            "sent": {},
+            "last_summary_at": None,
+            "last_result": "",
+        },
+        "health": {"paused_by_symbol": {}},
+        "health_guards": {},
+        "last_cycle_at": None,
+    }
+
+
+def load_state(path: str | Path) -> dict[str, Any]:
+    state = _default_state()
+    p = Path(path)
+    if p.exists():
+        try:
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                state.update(raw)
+        except (OSError, ValueError):
+            log.warning("could not read state file %s; starting fresh", p)
+    push = state.get("push")
+    if not isinstance(push, dict):
+        push = {}
+        state["push"] = push
+    push.setdefault("sent", {})
+    if not isinstance(push["sent"], dict):
+        push["sent"] = {}
+    push.setdefault("last_summary_at", None)
+    push.setdefault("last_result", "")
+    health = state.get("health")
+    if not isinstance(health, dict):
+        health = {}
+        state["health"] = health
+    health.setdefault("paused_by_symbol", {})
+    if not isinstance(state.get("health_guards"), dict):
+        state["health_guards"] = {}
+    return state
+
+
+def save_state(path: str | Path, state: dict[str, Any]) -> None:
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(
+        json.dumps(to_jsonable(state), ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _prune_sent(sent: dict[str, Any], today: datetime) -> None:
+    cutoff = today.date() - timedelta(days=14)
+    for day in list(sent.keys()):
+        try:
+            if datetime.strptime(str(day), "%Y-%m-%d").date() < cutoff:
+                sent.pop(day, None)
+        except ValueError:
+            sent.pop(day, None)
+
+
+# ---------------------------------------------------------------------------
+# schedule helpers
+
+
+def _parse_slot(slot: str) -> dtime:
+    hh, mm = str(slot).strip().split(":")
+    return dtime(int(hh), int(mm))
+
+
+def _due_slot(
+    now_hkt: datetime,
+    slots: list[str],
+    grace_minutes: int,
+    sent_today: list[str],
+) -> str | None:
+    due: list[tuple[datetime, str]] = []
+    for slot in slots:
+        try:
+            slot_time = _parse_slot(slot)
+        except (TypeError, ValueError):
+            continue
+        slot_dt = now_hkt.replace(
+            hour=slot_time.hour, minute=slot_time.minute, second=0, microsecond=0
+        )
+        if slot in sent_today:
+            continue
+        if slot_dt <= now_hkt < slot_dt + timedelta(minutes=max(grace_minutes, 0)):
+            due.append((slot_dt, slot))
+    if not due:
+        return None
+    due.sort()
+    return due[-1][1]
+
+
+def _next_slot(now_hkt: datetime, slots: list[str]) -> str:
+    parsed: list[tuple[dtime, str]] = []
+    for slot in slots:
+        try:
+            parsed.append((_parse_slot(slot), slot))
+        except (TypeError, ValueError):
+            continue
+    parsed.sort()
+    for offset in range(0, 10):
+        day = now_hkt.date() + timedelta(days=offset)
+        if day.weekday() >= 5:
+            continue
+        for slot_time, slot in parsed:
+            candidate = datetime.combine(day, slot_time).replace(tzinfo=HKT)
+            if candidate > now_hkt:
+                if offset == 0:
+                    return slot
+                return candidate.strftime("%m-%d %H:%M")
+    return "--"
+
+
+def _push_payload(
+    settings: Settings,
+    state: dict[str, Any],
+    now_hkt: datetime,
+) -> dict[str, Any]:
+    today = now_hkt.strftime("%Y-%m-%d")
+    sent_today = list((state.get("push", {}).get("sent", {}) or {}).get(today, []))
+    push = state.get("push", {}) or {}
+    return {
+        "enabled": bool(settings.push.enabled),
+        "slots": list(settings.push.slot_times_hkt or DEFAULT_SLOTS),
+        "sent_today": sent_today,
+        "next_slot": _next_slot(now_hkt, list(settings.push.slot_times_hkt or DEFAULT_SLOTS)),
+        "last_summary_at": push.get("last_summary_at"),
+        "last_result": push.get("last_result") or "",
+    }
+
+
+# ---------------------------------------------------------------------------
+# health aggregation
+
+
+def _make_guards(
+    watchlist: Watchlist, settings: Settings, state: dict[str, Any]
+) -> dict[str, HealthGuard]:
+    snapshots = state.get("health_guards", {}) or {}
+    guards: dict[str, HealthGuard] = {}
+    for inst in watchlist.targets():
+        guard = HealthGuard(
+            max_delay_seconds=settings.health.max_delay_seconds,
+            heartbeat_timeout_seconds=settings.health.heartbeat_timeout_seconds,
+            max_jump_pct=settings.health.max_jump_pct,
+            jump_window_seconds=settings.health.jump_window_seconds,
+        )
+        guard.restore(snapshots.get(inst.code))
+        guards[inst.code] = guard
+    return guards
+
+
+def _aggregate_health(
+    statuses: dict[str, HealthStatus],
+    *,
+    market_open: bool,
+    bars_missing: list[str],
+    target_source: str | None,
+) -> dict[str, Any]:
+    values = list(statuses.values())
+    paused = any(v.paused for v in values)
+    stale = any(v.stale for v in values)
+    no_heartbeat = any(v.no_heartbeat for v in values)
+    jump = any(v.jump for v in values)
+    statuses_healthy = all(v.healthy for v in values) if values else True
+    healthy = statuses_healthy and not bars_missing
+    reasons: list[str] = []
+    if not market_open:
+        reasons.append("非交易时段，不判定行情延迟")
+    else:
+        for v in values:
+            if v.reason and v.reason != "行情正常" and v.reason not in reasons:
+                reasons.append(v.reason)
+    if bars_missing:
+        reasons.append("历史K线缺失: " + ",".join(bars_missing))
+    source = target_source
+    if source is None:
+        sources = [v.source for v in values if v.source]
+        source = sources[0] if sources else None
+    delays = [v.delay_seconds for v in values if v.delay_seconds is not None]
+    heartbeats = [v.heartbeat_age_seconds for v in values if v.heartbeat_age_seconds is not None]
+    return {
+        "healthy": healthy,
+        "paused": paused,
+        "stale": stale,
+        "no_heartbeat": no_heartbeat,
+        "jump": jump,
+        "delay_seconds": max(delays) if delays else None,
+        "heartbeat_age_seconds": max(heartbeats) if heartbeats else None,
+        "reason": "；".join(reasons) if reasons else "行情正常",
+        "source": source,
+        "market_open": market_open,
+        "events": [],
+        "by_symbol": {
+            code: {
+                "healthy": v.healthy,
+                "paused": v.paused,
+                "stale": v.stale,
+                "no_heartbeat": v.no_heartbeat,
+                "jump": v.jump,
+                "delay_seconds": v.delay_seconds,
+                "heartbeat_age_seconds": v.heartbeat_age_seconds,
+                "reason": v.reason,
+                "source": v.source,
+            }
+            for code, v in statuses.items()
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# payload formatting
+
+
+def _quote_payload(quote: Quote | None) -> dict[str, Any] | None:
+    if quote is None:
+        return None
+    return {
+        "price": quote.price,
+        "change": quote.change,
+        "change_pct": quote.change_pct,
+        "open": quote.open,
+        "high": quote.high,
+        "low": quote.low,
+        "prev_close": quote.prev_close,
+        "volume": quote.volume,
+        "turnover": quote.turnover,
+        "timestamp": quote.timestamp,
+        "source": quote.source,
+        "name": quote.name,
+        "currency": quote.currency,
+    }
+
+
+def _benchmark_quote_payload(
+    watchlist: Watchlist, code: str, quotes: dict[str, Quote]
+) -> dict[str, Any] | None:
+    benchmark = watchlist.benchmark_for(code)
+    if benchmark is None:
+        return None
+    quote = quotes.get(benchmark.code)
+    if quote is None:
+        return None
+    return {
+        "code": benchmark.code,
+        "name": benchmark.name,
+        "price": quote.price,
+        "change_pct": quote.change_pct,
+        "timestamp": quote.timestamp,
+        "source": quote.source,
+    }
+
+
+def _sparkline(bars: list[Any], *, max_points: int = 120) -> list[dict[str, Any]]:
+    continuous = [b for b in bars if is_continuous_session(session_for(b.timestamp))]
+    if not continuous:
+        return []
+    latest_date = max(to_hkt(b.timestamp).date() for b in continuous)
+    day_bars = [
+        b for b in continuous if to_hkt(b.timestamp).date() == latest_date
+    ]
+    day_bars = sorted(day_bars, key=lambda b: b.timestamp)[-max_points:]
+    return [{"t": b.timestamp, "c": float(b.close)} for b in day_bars]
+
+
+def _rules_payload(ruleset: RuleSet) -> list[dict[str, Any]]:
+    result = []
+    for rule in ruleset.rules:
+        result.append(
+            {
+                "id": rule.id,
+                "name": rule.name,
+                "enabled": rule.enabled,
+                "priority": rule.priority,
+                "conditions": [
+                    {"metric": c.metric, "op": c.op, "value": c.value}
+                    for c in rule.conditions
+                ],
+                "cooldown_seconds": rule.cooldown_seconds,
+                "reset_metric": rule.reset_metric,
+                "reset_below": rule.reset_below,
+                "reset_above": rule.reset_above,
+            }
+        )
+    return result
+
+
+def _fmt_price(value: Any) -> str:
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        return "--"
+    a = abs(n)
+    digits = 0 if a >= 1000 else 3 if a >= 1 else 4
+    return f"{n:,.{digits}f}"
+
+
+def _fmt_pct(value: Any) -> str:
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        return "--"
+    return f"{n:+.2f}%"
+
+
+def _fmt_ratio(value: Any) -> str:
+    try:
+        return f"{float(value):.2f}x"
+    except (TypeError, ValueError):
+        return "--"
+
+
+def _alert_time(value: Any) -> str:
+    try:
+        return datetime.fromisoformat(str(value)).astimezone(HKT).strftime("%H:%M")
+    except (TypeError, ValueError):
+        return "--"
+
+
+def _build_summary_message(payload: dict[str, Any], settings: Settings) -> NotificationMessage:
+    now_dt = datetime.fromisoformat(str(payload.get("now_hkt")))
+    time_text = now_dt.strftime("%H:%M")
+    health = payload.get("health") or {}
+    paused = bool(health.get("paused"))
+    symbols = payload.get("symbols") or []
+    alerts = payload.get("alerts") or []
+    page_url = str(payload.get("page_url") or "")
+    first = symbols[0] if symbols else None
+    if first and first.get("quote"):
+        lead = (
+            f"{first.get('code')} {_fmt_price(first['quote'].get('price'))} "
+            f"{_fmt_pct(first['quote'].get('change_pct'))}"
+        )
+    else:
+        lead = str(first.get("code")) if first else "HK-WATCH"
+    title = f"HK-WATCH {time_text} | {lead}"
+    if paused:
+        title = "⚠ " + title + " | FEED PAUSED"
+
+    lines: list[str] = []
+    html: list[str] = []
+    base = (
+        "font-family:'Courier New',monospace;background:#000014;color:#ccf7ff;"
+        "padding:12px;border:2px solid #23f0ff;line-height:1.55;font-size:13px"
+    )
+    html.append(f'<div style="{base}">')
+    html.append('<div style="color:#ffd74a;font-weight:bold">HK-WATCH // ALPHALAB</div>')
+    html.append(
+        f'<div style="color:#7d91b3">{html_escape(time_text)} HKT · '
+        f'{html_escape(str(payload.get("session_label") or payload.get("session") or ""))}</div>'
+    )
+    status_color = "#ff5c5c" if paused else ("#5dff5d" if health.get("healthy") else "#ffd74a")
+    status_text = "PAUSED" if paused else ("OK" if health.get("healthy") else "WARN")
+    html.append(
+        f'<div style="margin-top:6px">FEED <b style="color:{status_color}">{status_text}</b> '
+        f'· {html_escape(str(health.get("reason") or ""))}</div>'
+    )
+    lines.append(f"HK-WATCH // ALPHALAB  {time_text} HKT")
+    lines.append(
+        f"{payload.get('session_label') or payload.get('session')} · FEED {status_text} · "
+        f"{health.get('reason', '')}"
+    )
+
+    for symbol in symbols:
+        quote = symbol.get("quote") or {}
+        metrics = symbol.get("metrics") or {}
+        name = str(symbol.get("name") or symbol.get("code") or "")
+        if quote:
+            price = _fmt_price(quote.get("price"))
+            change = _fmt_pct(quote.get("change_pct"))
+            color = "#ff5c5c" if (quote.get("change_pct") or 0) > 0 else "#5dff5d" if (quote.get("change_pct") or 0) < 0 else "#ccf7ff"
+            line = (
+                f"<div style='margin-top:8px'><b style='color:#ffd74a'>{html_escape(name)}</b> "
+                f"{html_escape(str(symbol.get('code') or ''))}<br>"
+                f"<span style='font-size:20px;color:{color};font-weight:bold'>{price}</span> "
+                f"<span style='color:{color}'>{change}</span></div>"
+            )
+            html.append(line)
+            lines.append(f"{name} {symbol.get('code')}  {price} {change}")
+        else:
+            html.append(
+                f"<div style='margin-top:8px'><b style='color:#ffd74a'>{html_escape(name)}</b> "
+                f"<span style='color:#ff5c5c'>NO SIGNAL</span></div>"
+            )
+            lines.append(f"{name} {symbol.get('code')}  NO SIGNAL")
+        metric_line = (
+            f"VWAPDEV {_fmt_pct(metrics.get('vwap_deviation_pct'))} · "
+            f"VOL20M {_fmt_ratio(metrics.get('volume_ratio_20m'))} · "
+            f"ATR {_fmt_ratio(metrics.get('atr_norm_move'))} · "
+            f"BENCH15 {_fmt_pct(metrics.get('benchmark_15m_ret_pct'))} · "
+            f"SPREAD2X {_fmt_pct(metrics.get('spread_vs_expected_2x_pct'))} · "
+            f"RET15 {_fmt_pct(metrics.get('ret_15m_pct'))}"
+        )
+        html.append(
+            f"<div style='color:#23f0ff;font-size:12px;margin-top:2px'>{html_escape(metric_line)}</div>"
+        )
+        lines.append(metric_line)
+        if quote:
+            src = f"{quote.get('source')} @ {_alert_time(quote.get('timestamp'))}"
+            html.append(f"<div style='color:#7d91b3;font-size:11px'>{html_escape(src)}</div>")
+            lines.append(src)
+
+    shown_alerts = alerts
+    if paused:
+        shown_alerts = [a for a in alerts if a.get("kind") == "SYSTEM_HEALTH"]
+    html.append(
+        f"<div style='margin-top:10px;border-top:1px dotted #23f0ff;padding-top:6px'>"
+        f"TODAY ALERTS: <b>{len(alerts)}</b></div>"
+    )
+    lines.append(f"TODAY ALERTS: {len(alerts)}")
+    if paused:
+        html.append(
+            "<div style='color:#ff5c5c'>行情异常，业务规则告警暂停推送</div>"
+        )
+        lines.append("行情异常，业务规则告警暂停推送")
+    for alert in shown_alerts[:12]:
+        at = _alert_time(alert.get("timestamp"))
+        msg = str(alert.get("message") or "")
+        pri = str(alert.get("priority") or ("HIGH" if alert.get("kind") == "SYSTEM_HEALTH" else "LOW"))
+        html.append(
+            f"<div style='margin-top:3px'>[{html_escape(pri)}] {html_escape(at)} "
+            f"{html_escape(msg)}</div>"
+        )
+        lines.append(f"[{pri}] {at} {msg}")
+    if len(shown_alerts) > 12:
+        html.append(f"<div>… 还有 {len(shown_alerts) - 12} 条，见页面</div>")
+        lines.append(f"… 还有 {len(shown_alerts) - 12} 条，见页面")
+
+    if page_url:
+        html.append(
+            f"<div style='margin-top:10px'><a href='{html_escape(page_url)}' "
+            f"style='color:#5dff5d'>打开 DOS 看板 →</a></div>"
+        )
+        lines.append(f"看板: {page_url}")
+    html.append(
+        f"<div style='color:#7d91b3;font-size:11px;margin-top:8px'>{html_escape(DISCLAIMER)}</div>"
+    )
+    html.append("</div>")
+    lines.append(DISCLAIMER)
+    return NotificationMessage(
+        title=title[:120],
+        html="".join(html),
+        text="\n".join(lines),
+        priority="LOW",
+    )
+
+
+def _batch_result_text(batch: Any) -> str:
+    if not batch.results:
+        return "no enabled notification channel"
+    return "; ".join(
+        f"{r.channel}:{'OK' if r.ok else 'FAIL'}({r.detail[:160]})" for r in batch.results
+    )
+
+
+def _env_truthy(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+# ---------------------------------------------------------------------------
+# cycle
+
+
+def _collect_feed_errors(
+    feed: HKFeed, key: str, symbol: str, kind: str, out: list[dict[str, str]]
+) -> None:
+    for entry in feed.last_errors.get(key, []) or []:
+        out.append(
+            {
+                "symbol": symbol,
+                "kind": kind,
+                "provider": str(entry.get("provider", "")),
+                "error": str(entry.get("error", "")),
+            }
+        )
+
+
+def run_cycle(
+    config_dir: str | Path,
+    docs_dir: str | Path | None = None,
+    state_file: str | Path | None = None,
+    *,
+    now: datetime | None = None,
+    force_push: bool = False,
+    no_push: bool = False,
+    feed: HKFeed | None = None,
+) -> dict[str, Any]:
+    config_path = Path(config_dir)
+    watchlist, settings = load_config(config_path)
+    ruleset = load_ruleset(config_path / "rules.yaml")
+    docs_path = Path(docs_dir) if docs_dir is not None else Path(settings.docs_dir)
+    if state_file is not None:
+        state_path = Path(state_file)
+    elif docs_dir is not None:
+        state_path = docs_path / "data" / "state.json"
+    else:
+        state_path = Path(settings.state_file)
+    now_hkt = to_hkt(now) if now is not None else datetime.now(HKT)
+    session = session_for(now_hkt)
+    current_label = session_label(session)
+    market_open = is_continuous_session(session)
+    state = load_state(state_path)
+    guards = _make_guards(watchlist, settings, state)
+
+    own_feed = feed is None
+    if feed is None:
+        feed = HKFeed(watchlist, settings)
+
+    fetch_errors: list[dict[str, str]] = []
+    quotes: dict[str, Quote] = {}
+    bars_by: dict[str, list[Any]] = {}
+    try:
+        instruments = watchlist.all_instruments()
+        for inst in instruments:
+            key = f"quote:{inst.code}"
+            try:
+                quote = feed.get_quote(inst)
+                quotes[inst.code] = quote
+                target_guard = guards.get(inst.code)
+                if target_guard is not None:
+                    target_guard.observe(
+                        quote.timestamp,
+                        price=quote.price,
+                        source=quote.source,
+                        now=now_hkt,
+                    )
+                _collect_feed_errors(feed, key, inst.code, "quote", fetch_errors)
+            except Exception as exc:  # noqa: BLE001
+                _collect_feed_errors(feed, key, inst.code, "quote", fetch_errors)
+                fetch_errors.append(
+                    {
+                        "symbol": inst.code,
+                        "kind": "quote",
+                        "provider": "ALL",
+                        "error": str(exc)[:500],
+                    }
+                )
+
+        start = now_hkt - timedelta(days=settings.bars.lookback_days)
+        for inst in instruments:
+            key = f"bars:{inst.code}"
+            try:
+                bars = feed.get_bars(
+                    inst,
+                    interval=settings.bars.interval,
+                    start=start,
+                    end=now_hkt,
+                    range_hint=settings.bars.range_hint,
+                )
+                bars_by[inst.code] = bars
+                _collect_feed_errors(feed, key, inst.code, "bars", fetch_errors)
+            except Exception as exc:  # noqa: BLE001
+                _collect_feed_errors(feed, key, inst.code, "bars", fetch_errors)
+                fetch_errors.append(
+                    {
+                        "symbol": inst.code,
+                        "kind": "bars",
+                        "provider": "ALL",
+                        "error": str(exc)[:500],
+                    }
+                )
+
+        statuses = {
+            inst.code: guards[inst.code].check(now_hkt, market_open=market_open)
+            for inst in watchlist.targets()
+        }
+        bars_missing = [
+            inst.code for inst in instruments if not bars_by.get(inst.code)
+        ]
+        target_quotes = [
+            q.source for code, q in quotes.items() if code in watchlist.symbols
+        ]
+        health = _aggregate_health(
+            statuses,
+            market_open=market_open,
+            bars_missing=bars_missing,
+            target_source=target_quotes[0] if target_quotes else None,
+        )
+
+        specs = [
+            InstrumentSpec(
+                code=inst.code, benchmark=inst.benchmark, leverage=inst.leverage
+            )
+            for inst in watchlist.targets()
+        ]
+        engine = IndicatorEngine(
+            specs,
+            atr_period=settings.indicators.atr_period,
+            baseline_days=settings.indicators.baseline_days,
+        )
+        combined_bars = [bar for bars in bars_by.values() for bar in bars]
+        snapshots = engine.process_bars(combined_bars) if combined_bars else []
+        snapshots_by_symbol: dict[str, list[dict[str, Any]]] = {
+            inst.code: [] for inst in watchlist.targets()
+        }
+        for snapshot in snapshots:
+            snapshots_by_symbol.setdefault(snapshot["symbol"], []).append(snapshot)
+
+        all_alerts: list[Alert] = []
+        today = now_hkt.date()
+        for inst in watchlist.targets():
+            snaps = snapshots_by_symbol.get(inst.code, [])
+            today_snaps = [
+                snap
+                for snap in snaps
+                if to_hkt(snap["timestamp"]).date() == today
+            ]
+            matcher = RuleMatcher(ruleset)
+            for snap in today_snaps:
+                all_alerts.extend(
+                    matcher.evaluate(
+                        inst.code,
+                        snap["metrics"],
+                        snap["timestamp"],
+                        snap["session"],
+                    )
+                )
+
+        # Persist health-state transitions (deduplicated across scheduler runs).
+        previous_paused = (
+            (state.get("health", {}) or {}).get("paused_by_symbol", {}) or {}
+        )
+        health_alerts: list[Alert] = []
+        for inst in watchlist.targets():
+            status = statuses[inst.code]
+            was_paused = bool(previous_paused.get(inst.code, False))
+            if status.paused and not was_paused:
+                health_alerts.append(
+                    Alert(
+                        kind="SYSTEM_HEALTH",
+                        rule_id="SYSTEM_HEALTH",
+                        rule_name="行情健康告警",
+                        symbol=inst.code,
+                        priority="HIGH",
+                        timestamp=now_hkt,
+                        message=f"{inst.code} {status.reason}；业务告警暂停",
+                    )
+                )
+            elif not status.paused and was_paused:
+                health_alerts.append(
+                    Alert(
+                        kind="SYSTEM_HEALTH",
+                        rule_id="SYSTEM_HEALTH",
+                        rule_name="行情恢复",
+                        symbol=inst.code,
+                        priority="MEDIUM",
+                        timestamp=now_hkt,
+                        message=f"{inst.code} 行情恢复；业务告警恢复",
+                    )
+                )
+            if status.jump:
+                jump_message = next(
+                    (e.message for e in status.events if "JUMP" in e.message),
+                    "检测到价格跳变",
+                )
+                health_alerts.append(
+                    Alert(
+                        kind="SYSTEM_HEALTH",
+                        rule_id="SYSTEM_HEALTH",
+                        rule_name="价格跳变告警",
+                        symbol=inst.code,
+                        priority="HIGH",
+                        timestamp=now_hkt,
+                        message=f"{inst.code} {jump_message}",
+                    )
+                )
+
+        all_alerts.extend(health_alerts)
+        all_alerts.sort(key=lambda alert: alert.timestamp, reverse=True)
+        alerts_payload = [to_jsonable(alert) for alert in all_alerts]
+
+        symbols_payload: list[dict[str, Any]] = []
+        for inst in watchlist.targets():
+            snaps = snapshots_by_symbol.get(inst.code, [])
+            latest = snaps[-1] if snaps else None
+            day_bars = bars_by.get(inst.code, [])
+            last_bar_ts = None
+            continuous = [
+                bar
+                for bar in day_bars
+                if is_continuous_session(session_for(bar.timestamp))
+            ]
+            if continuous:
+                last_bar_ts = max(continuous, key=lambda b: b.timestamp).timestamp
+            symbols_payload.append(
+                {
+                    "code": inst.code,
+                    "name": inst.name,
+                    "role": "target",
+                    "currency": inst.currency,
+                    "leverage": inst.leverage,
+                    "benchmark": inst.benchmark,
+                    "session": session.value,
+                    "session_label": current_label,
+                    "quote": _quote_payload(quotes.get(inst.code)),
+                    "metrics": latest["metrics"] if latest else {},
+                    "metrics_timestamp": latest["timestamp"] if latest else None,
+                    "metrics_session": latest["session"] if latest else None,
+                    "last_bar_timestamp": last_bar_ts,
+                    "sparkline": _sparkline(day_bars),
+                    "benchmark_quote": _benchmark_quote_payload(
+                        watchlist, inst.code, quotes
+                    ),
+                }
+            )
+
+        benchmarks_payload: list[dict[str, Any]] = []
+        for bench in watchlist.benchmarks.values():
+            benchmarks_payload.append(
+                {
+                    "code": bench.code,
+                    "name": bench.name,
+                    "currency": bench.currency,
+                    "session": session.value,
+                    "session_label": current_label,
+                    "quote": _quote_payload(quotes.get(bench.code)),
+                    "sparkline": _sparkline(bars_by.get(bench.code, [])),
+                }
+            )
+
+        page_title = os.environ.get("WATCH_PAGE_TITLE", settings.page_title)
+        page_url = os.environ.get("WATCH_PAGE_URL", settings.page_url) or watchlist.page_url
+        payload = to_jsonable(
+            {
+                "generated_at": now_hkt,
+                "now_hkt": now_hkt,
+                "session": session.value,
+                "session_label": current_label,
+                "market_open": market_open,
+                "watchlist_version": watchlist.version,
+                "rules_version": ruleset.version,
+                "rules_generated_by": ruleset.generated_by,
+                "rules": _rules_payload(ruleset),
+                "health": health,
+                "symbols": symbols_payload,
+                "benchmarks": benchmarks_payload,
+                "alerts": alerts_payload,
+                "push": _push_payload(settings, state, now_hkt),
+                "fetch_errors": fetch_errors,
+                "page_title": page_title,
+                "page_url": page_url,
+                "disclaimer": DISCLAIMER,
+            }
+        )
+
+        # Persist state that the dashboard/summary needs before potentially pushing.
+        state["health"]["paused_by_symbol"] = {
+            code: status.paused for code, status in statuses.items()
+        }
+        state["health_guards"] = {
+            code: guard.snapshot() for code, guard in guards.items()
+        }
+        state["last_cycle_at"] = now_hkt.isoformat()
+        today_key = now_hkt.strftime("%Y-%m-%d")
+        sent_today = list((state["push"].get("sent") or {}).get(today_key, []))
+
+        push_enabled = bool(settings.push.enabled) and not no_push
+        force = force_push or _env_truthy(settings.push.force_env)
+        due_slot = _due_slot(
+            now_hkt,
+            list(settings.push.slot_times_hkt or DEFAULT_SLOTS),
+            settings.push.grace_minutes,
+            sent_today,
+        )
+        if push_enabled and (force or due_slot):
+            message = _build_summary_message(payload, settings)
+            notifier = Notifier(settings)
+            failure_text = ""
+            try:
+                batch = notifier.notify(message)
+            except Exception as exc:  # noqa: BLE001
+                batch = None
+                failure_text = f"notification failure: {type(exc).__name__}"
+                log.exception("push failed: %s", exc)
+            finally:
+                notifier.close()
+            if batch is None:
+                result_text = failure_text or "notification failure"
+                success = False
+            else:
+                result_text = _batch_result_text(batch)
+                success = bool(batch.results) and batch.ok
+            if success:
+                state["push"]["last_summary_at"] = now_hkt.isoformat()
+                if due_slot:
+                    sent_today.append(due_slot)
+                    state["push"].setdefault("sent", {})[today_key] = sorted(
+                        set(sent_today)
+                    )
+            state["push"]["last_result"] = result_text
+            payload["push"] = _push_payload(settings, state, now_hkt)
+            log.info("push attempted due=%s force=%s result=%s", due_slot, force, result_text)
+        else:
+            payload["push"] = _push_payload(settings, state, now_hkt)
+            if not push_enabled:
+                payload["push"]["last_result"] = payload["push"].get("last_result") or "push disabled"
+            else:
+                payload["push"]["last_result"] = payload["push"].get("last_result") or "waiting for next slot"
+
+        _prune_sent(state["push"].setdefault("sent", {}), now_hkt)
+        save_state(state_path, state)
+        DashboardBuilder(docs_path).write(payload)
+        log.info(
+            "cycle done session=%s health=%s paused=%s alerts_today=%d symbols=%d",
+            session.value,
+            "OK" if health.get("healthy") else "WARN",
+            health.get("paused"),
+            len(alerts_payload),
+            len(symbols_payload),
+        )
+        return payload
+    finally:
+        if own_feed:
+            feed.close()
+
+
+def _print_payload(payload: dict[str, Any]) -> None:
+    health = payload.get("health") or {}
+    first = (payload.get("symbols") or [{}])[0]
+    quote = first.get("quote") or {}
+    print(
+        "[hk-watch] "
+        f"{str(payload.get('now_hkt'))[11:16]} HKT "
+        f"session={payload.get('session')} "
+        f"health={'OK' if health.get('healthy') else 'WARN'}"
+        f"/paused={health.get('paused')} "
+        f"{first.get('code', '--')} {quote.get('price', '--')} "
+        f"({_fmt_pct(quote.get('change_pct'))}) "
+        f"alerts={len(payload.get('alerts') or [])} "
+        f"push={payload.get('push', {}).get('last_result') or '-'}",
+        flush=True,
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="HK Watch read-only intraday watcher")
+    parser.add_argument("--config-dir", default="watcher/config")
+    parser.add_argument("--docs-dir", default=None)
+    parser.add_argument("--state-file", default=None)
+    parser.add_argument("--once", action="store_true", help="run one cycle and exit")
+    parser.add_argument("--interval", type=float, default=60.0, help="loop interval in seconds")
+    parser.add_argument("--force-push", action="store_true", help="send a summary now")
+    parser.add_argument("--no-push", action="store_true", help="do not send notifications")
+    parser.add_argument("--json", action="store_true", help="print the cycle payload")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv()
+    except Exception:  # noqa: BLE001
+        pass
+    logging.basicConfig(
+        level=os.environ.get("WATCH_LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    args = build_parser().parse_args(argv)
+    settings = load_config(args.config_dir)[1]
+    docs_dir = Path(args.docs_dir) if args.docs_dir else Path(settings.docs_dir)
+    if args.state_file:
+        state_file = Path(args.state_file)
+    elif args.docs_dir:
+        state_file = docs_dir / "data" / "state.json"
+    else:
+        state_file = Path(settings.state_file)
+
+    def cycle() -> dict[str, Any]:
+        payload = run_cycle(
+            args.config_dir,
+            docs_dir,
+            state_file,
+            force_push=args.force_push,
+            no_push=args.no_push,
+        )
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2), flush=True)
+        else:
+            _print_payload(payload)
+        return payload
+
+    if args.once:
+        cycle()
+        return 0
+    try:
+        while True:
+            try:
+                cycle()
+            except Exception:  # noqa: BLE001
+                log.exception("watcher cycle failed; retrying")
+            time.sleep(max(args.interval, 5.0))
+    except KeyboardInterrupt:
+        log.info("watcher stopped")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

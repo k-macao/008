@@ -1,0 +1,26 @@
+# 盯盘标的与数据源代码映射
+version: "2026.12.15-v1"
+
+benchmarks:
+  - code: "KRX:000660"
+    name: "SK海力士"
+    currency: "KRW"
+    provider_symbols:
+      ths: "000660.KS"
+      sina: ""
+      tencent: "kr000660"
+      yahoo: "000660.KS"
+
+symbols:
+  - code: "07709.HK"
+    name: "南方两倍做多海力士"
+    benchmark: "KRX:000660"
+    leverage: 2.0
+    currency: "HKD"
+    allowed_sessions: ["CONTINUOUS_AM", "CONTINUOUS_PM"]
+    provider_symbols:
+      # 数据优先级：同花顺 -> 新浪 -> 免费源（腾讯/雅虎）
+      ths: "07709.HK"
+      sina: "hk07709"
+      tencent: "hk07709"
+      yahoo: "7709.HK"

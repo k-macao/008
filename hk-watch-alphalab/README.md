@@ -1,0 +1,185 @@
+# hk-watch-alphalab
+
+**AlphaLab 离线规则发现 + 港股纯盯盘（无下单）实时引擎。**
+
+- 只读行情、只看盘、只告警：**仓库中没有任何券商、下单、撤单、改单或资金划转接口**。
+- 目标标的：`07709.HK`（南方两倍做多海力士，2x 杠杆 ETF），关联基准 `KRX:000660`。
+- 离线侧：`alphalab_task/` 把规则发现任务交给 Morgan Stanley MSML 的 AlphaLab。
+- 实时侧：`watcher/` 以确定性方式计算因果指标、匹配规则、执行冷却去重、做数据健康守卫，并输出 DOS 复古风静态看板。
+- 自动化：GitHub Actions 盘中每 15 分钟刷新页面数据；每天 3 次（默认 10:15 / 13:15 / 15:45 HKT）通过 PushPlus 推送微信汇总。
+
+> 本工程嵌入在 `k-macao/008` 仓库中，页面地址为
+> https://k-macao.github.io/008/ 。根目录 `.github/workflows/hk-watch.yml` 负责定时刷新和 Pages 发布。
+
+## 1. 目录
+
+```
+hk-watch-alphalab/
+├── alphalab_task/              # AlphaLab 离线挖掘任务包
+│   ├── objective.md            # 任务目标 / 指标 / 防泄漏契约
+│   ├── domain_knowledge.md     # 港股时段、杠杆 ETF、指标精确口径
+│   ├── adapter/                # 已特化的 AlphaLab domain adapter（9 个 prompt + manifest）
+│   ├── config_cpu.json         # AlphaLab CPU 运行配置示例
+│   ├── prepare_workspace.py    # 生成隔离 workspace + config.json
+│   └── export_rules.py         # best_rules.yaml -> watcher/config/rules.yaml
+├── data/
+│   ├── raw/                    # 原始 5m bars CSV（git 忽略，可重建）
+│   └── processed/
+│       └── hk_watch_dataset.parquet  # AlphaLab 数据集（git 忽略，可重建）
+├── watcher/
+│   ├── config/
+│   │   ├── watchlist.yaml      # 标的 + benchmark + 各数据源代码映射
+│   │   ├── rules.yaml          # 规则契约（AlphaLab 导出目标）
+│   │   └── settings.yaml       # 数据源优先级、健康阈值、推送时段
+│   ├── collectors/hk_feed.py   # 同花顺 → 新浪 → 腾讯/Yahoo 多源回退
+│   ├── core/
+│   │   ├── session_tagger.py   # HKT 交易时段
+│   │   ├── indicator_engine.py # 严格因果的流式指标
+│   │   ├── rule_matcher.py     # 规则条件 + 冷却/回落重置状态机
+│   │   └── health_guard.py     # 延迟/心跳/跳价健康检查
+│   ├── outputs/
+│   │   ├── notifier.py         # PushPlus / Webhook / Telegram 分级通知
+│   │   ├── dashboard.py        # 静态 DOS 看板生成
+│   │   └── templates/          # index.html + CSS + JS（CRT 扫描线/等宽终端风）
+│   └── main.py                 # 主循环 / --once 单次周期
+├── scripts/build_dataset.py    # 拉取真实 5m 行情并生成 AlphaLab parquet
+├── tests/                      # 无泄漏、时段、冷却、健康、数据源、主流程、导出测试
+├── docs/                       # GitHub Pages 产物（index.html + data/latest.json + state.json）
+└── external/MSML/              # 稀疏克隆的 AlphaLab 上游（git 忽略）
+```
+
+## 2. 本地运行盯盘看板
+
+```powershell
+cd hk-watch-alphalab
+python -m pip install -r requirements.txt   # Python >= 3.11
+python -m watcher.main --once --no-push     # 单次刷新 docs/ 数据，不发送通知
+python -m watcher.main --loop --interval 60 # 本地持续监控（默认每 60 秒）
+python -m pytest -q                         # 离线测试
+```
+
+- 本地先 `Copy-Item .env.example .env` 并填入 token（`.env` 已被 git 忽略），程序通过 `python-dotenv` 读取。
+- `python -m watcher.main --once` 默认在推送时段才发微信；`--force-push` 或环境变量 `WATCH_FORCE_PUSH=1` 可立即发一条汇总。
+- `--no-push` 仅刷新页面数据，不调用通知通道。
+- 看板是纯静态页面：直接用本地静态服务器打开 `docs/index.html`，或看 GitHub Pages。
+
+### 数据源优先级
+
+1. **同花顺 iFinD**：需要有效的 `ths_token`（refresh token）；配置为第一优先级，覆盖 quote / bars。
+2. **新浪**：免 token 的港股实时快照；新浪公开接口没有可靠的分钟历史 K 线，因此 bars 自动落到免费源。
+3. **免费源**：腾讯 qt.gtimg.cn（快照）、腾讯分时接口（当日分钟线，可聚合 5m）、Yahoo Chart（5m 历史，约 60 天；1m 约 7 天）作为备选。
+4. 每次回退失败会写入看板 `fetch_errors`，但只要有可用回退，在看板上会标明实际来源（`SINA`/`TENCENT`/`YAHOO`/`THS`）。
+5. `settings.yaml` 中 `provider_order_quote` / `provider_order_bars` 可调整顺序。
+
+> 当前部署环境里 `ths_token` Secret 的 refresh token 已过期，因此页面会走新浪/腾讯/Yahoo 回退；
+> 在 iFinD 更新 Secret 后无需改代码，同花顺会自动恢复为第一优先级。
+
+## 3. 指标、冷却与健康守卫（与 AlphaLab 契约一致）
+
+- 交易时段：`PRE_OPEN_CAS` 09:00–09:30，`CONTINUOUS_AM` 09:30–12:00，`LUNCH_BREAK` 12:00–13:00，
+  `CONTINUOUS_PM` 13:00–16:00，`CLOSING_UCM` 16:00–16:10，其余 `CLOSED`。仅连续交易时段更新指标与触发规则。
+- 流式指标：`day_vwap`、`vwap_deviation_pct`、`volume_ratio_{5,20}m`、`atr14`、`atr_norm_move`、
+  `ret_{1,5,15,30}m_pct`、`session_ret_pct`、`benchmark_{5,15}m_ret_pct`、`benchmark_stale_seconds`、
+  `spread_vs_expected_2x_pct`。完整口径见 `alphalab_task/domain_knowledge.md`。
+- 冷却去重：触发后 `armed=false`，`cooldown_seconds` 内静默；有 `reset_metric` 时必须等回落/回升阈值满足才重新武装，
+  无 reset 的规则冷却结束后自动重新武装。
+- 健康守卫：行情时间戳延迟 **>10 秒** 或超过心跳超时，产生 `SYSTEM_HEALTH` 告警并暂停业务规则告警，
+  恢复后发出恢复事件；另检测跳价。看板用 `FEED: OK / WARN / PAUSED` 显示，业务告警在 `paused` 时不进入微信推送。
+
+## 4. GitHub Actions 与页面发布
+
+- 工作流：仓库根目录 `.github/workflows/hk-watch.yml`（不在项目子目录内，因为 GitHub 只识别仓库根 workflow）。
+- 计划任务：`*/15 1-8 * * 1-5` UTC = 港股交易时段每 15 分钟一次（HKT 09:00–16:45）。
+- 每天 3 次微信推送：`settings.yaml` 的 `push.slot_times_hkt: [10:15, 13:15, 15:45]`；
+  每次触发窗口宽 `grace_minutes: 30`，按日期记录已发时段避免重复。GitHub 调度可能延迟，宽窗口可容忍。
+- 工作流动作：checkout → 安装依赖 → 跑离线测试 → `watcher.main --once` → 提交 `hk-watch-alphalab/docs`
+  → 上传 Pages 产物 → `actions/deploy-pages`。
+- Secrets（仓库 Settings → Secrets and variables → Actions）：
+  - `pushplus_token`（必需；微信推送）
+  - `ths_token`（可选；有效的 iFinD refresh_token，过期时自动回退）
+- `workflow_dispatch` 可手动触发：
+  - `force_summary=true`：立即发送一次汇总（验证推送；不会改变每天 3 次的时间表状态）；
+  - `no_push=true`：只更新页面不推送。
+- 页面：https://k-macao.github.io/008/ （首次启用 Pages 后生效；数据文件在 `hk-watch-alphalab/docs/data/`）。
+- 每次工作流提交 docs 时不会再次触发自己；初始手动提交用 `[skip ci]` 避免旧测试工作流被无关改动触发。
+
+### 推送与页面数据
+
+- 页面 JSON：`docs/data/latest.json`（当前价格、指标、健康状态、规则、今日告警、推送计划）；
+  `docs/data/state.json` 是跨周期幂等状态（推送时段记录、健康守卫状态），由工作流提交以跨 runner 保持。
+- 页面风格：DOS/CRT 复古终端；使用本地 CSS/JS，无外部 CDN；红涨绿跌（港股习惯）；扫描线、等宽字体、ASCII banner、闪烁光标。
+
+## 5. AlphaLab 离线规则挖掘
+
+### 5.1 数据集
+
+```powershell
+cd hk-watch-alphalab
+python -m pip install -r requirements-data.txt   # 含 pandas / pyarrow
+python scripts/build_dataset.py --range 60d
+```
+
+生成 `data/processed/hk_watch_dataset.parquet`（连续交易时段目标 bars，5m；字段包含 `timestamp, symbol,
+session, open, high, low, close, volume, turnover, ref_index_ret` 及严格因果特征列）。原始 bars 在
+`data/raw/`。`data/raw` 与 `data/processed` 已 git 忽略；任何人可重新生成。当前本地样本为约 42 个交易日、
+2772 行（Yahoo 5m 免费历史窗口所限）。
+
+### 5.2 获取 AlphaLab
+
+```powershell
+cd hk-watch-alphalab
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/morganstanley/MSML.git external/MSML
+git -C external/MSML sparse-checkout set projects/alpha-lab
+git -C external/MSML checkout
+# 然后按其 README 在 projects/alpha-lab 安装 requirements（建议独立 venv；AlphaLab 有 shell 权限，务必隔离）
+```
+
+### 5.3 准备隔离 workspace 并运行
+
+```powershell
+python alphalab_task/prepare_workspace.py --workspace runs/campaign-01 --max-experiments 15
+# 按提示准备 provider API key（OPENAI_API_KEY 或 ANTHROPIC_API_KEY），然后：
+cd external/MSML/projects/alpha-lab
+python run.py --config "../../../../runs/campaign-01/config.json" --workspace "../../../../runs/campaign-01"
+```
+
+- 任务包已包含特化 adapter（`alphalab_task/adapter/`），workspace/adapter 存在时 AlphaLab 会直接加载，不会重新生成通用时间序列 adapter。
+- 默认配置 `provider=openai, model=gpt-5.2, max_experiments=15`（先小预算验证；完整 50 轮按 AlphaLab 官方说明成本较高）。
+- 运行前请设置预算/API 限额；AlphaLab 会在隔离 workspace 中执行 shell、安装包和写文件。
+- 完成后导出规则：
+
+```powershell
+python alphalab_task/export_rules.py --workspace runs/campaign-01 --out watcher/config/rules.yaml
+```
+
+导出脚本会校验指标、连续时段、冷却/重置字段，并只从 `best_rules.yaml`（workspace 根目录优先）或
+experiments 的候选规则中选择；选择指标时只使用验证集 precision，测试集仅用于报告。
+
+### 5.4 本仓库当前规则
+
+`watcher/config/rules.yaml` 当前是手动基线（`generated_by: manual-baseline`），包含：
+- `vol_breakout_vwap`：放量 + VWAP 偏离 + ATR 归一化波幅；
+- `underlying_lag_divergence`：基准 15 分钟上涨但 2x ETF 响应滞后。
+
+AlphaLab 跑完并导出后，此文件可被新规则覆盖，无需改 watcher 代码。
+
+## 6. 测试覆盖
+
+`python -m pytest -q`（65 项）覆盖：
+- 时段边界、周末/节假日/时区转换、竞价隔离；
+- 指标因果性：追加未来 bars、篡改未来价格、基准未来数据不能改变早期快照；
+- 竞价 bar 不污染 VWAP/ATR/量比；
+- 冷却、回落/回升重置、缺失/NaN 指标 fail-closed、暂停与竞价时段禁止触发；
+- 数据源解析（新浪/腾讯/THS/Yahoo）与主备回退；
+- 健康守卫延迟、心跳、跳价、恢复、状态持久化；
+- 主流程写出页面 JSON/状态、规则触发、每日三次推送窗口与暂停时推送内容抑制；
+- 导出脚本与 AlphaLab workspace 准备。
+
+## 7. 重要限制与安全说明
+
+- **无交易能力**：不包含也不应添加任何券商、下单、撤单、资金交易接口；仅用于盯盘提醒。
+- 免费数据可能有延迟、缺口或成交量/成交额口径差异；看板 `fetch_errors` 与 `FEED` 状态会暴露回退和异常。
+- GitHub Actions 的 cron 只能精确到约 5 分钟且可能排队延迟；盘中每 15 分钟刷新，不是交易所级 tick 实时推送。
+- 交易所公众假期未内置日历；假期会出现无新 bar/行情滞后，健康守卫会标记异常而非伪造数据。
+- AlphaLab 完整运行需要 LLM provider API key 和预算；本仓库已准备好任务包、adapter、导出器与数据集生成器，但未在当前环境启动付费 campaign。
+- 所有 Token 只从环境变量/Secrets 读取；不要把 `.env` 或 token 提交到仓库。

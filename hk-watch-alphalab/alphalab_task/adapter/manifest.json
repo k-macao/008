@@ -1,0 +1,35 @@
+{
+  "domain_name": "hk_watch_rule_mining",
+  "domain_description": "Causal, interpretable intraday rule mining for a read-only Hong Kong watch-only alert engine (no order execution)",
+  "phase2_framework_description": "causal rule-mining evaluation framework with session isolation, cooldown simulation and chronological splits",
+  "phase2_review_file": "review.md",
+  "metric": {
+    "primary_metric": "precision",
+    "direction": "maximize",
+    "extract_key": "precision",
+    "display_name": "Alert Precision (mean of 15/30/60m)",
+    "secondary_metrics": [
+      "precision_15",
+      "precision_30",
+      "precision_60",
+      "avg_triggers_per_day",
+      "val_precision",
+      "test_precision"
+    ]
+  },
+  "experiment": {
+    "required_files": ["rule_spec.yaml", "run_experiment.py"],
+    "entry_point": "run_experiment.py",
+    "results_dir": "results",
+    "results_file": "metrics.json",
+    "framework_dir": "framework",
+    "framework_files": [
+      "dataset.py",
+      "features.py",
+      "rules.py",
+      "evaluate.py",
+      "metrics.py",
+      "run_eval.py"
+    ]
+  }
+}
