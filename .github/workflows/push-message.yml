@@ -1,0 +1,52 @@
+name: Push manual message
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Message title (plain text)"
+        required: true
+        type: string
+      content_b64:
+        description: "UTF-8 message body (HTML or text), base64 encoded"
+        required: true
+        type: string
+      format:
+        description: "Content format"
+        required: true
+        default: html
+        type: choice
+        options:
+          - html
+          - text
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: hk-watch-alphalab/requirements.txt
+
+      - name: Install dependencies
+        working-directory: hk-watch-alphalab
+        run: python -m pip install -r requirements.txt
+
+      - name: Send notification
+        working-directory: hk-watch-alphalab
+        env:
+          pushplus_token: ${{ secrets.pushplus_token }}
+          PUSH_TITLE: ${{ inputs.title }}
+          PUSH_CONTENT_B64: ${{ inputs.content_b64 }}
+          PUSH_FORMAT: ${{ inputs.format }}
+        run: python scripts/send_manual_push.py
