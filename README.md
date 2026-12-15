@@ -39,7 +39,7 @@ python -m app.run_tests --json                   # 输出 JSON（便于 CI 解�
 - `pushplus_token`
 - `j10_token`
 - `deepseek_token`
-- `ths_token`
+- `ths_token` 或 `REFRESH_TOKEN`（同花顺 refresh_token 二选一；工作流优先读取 `REFRESH_TOKEN`）
 
 > GitHub Secret 名称大小写不敏感；工作流已按你给出的变量名引用。
 

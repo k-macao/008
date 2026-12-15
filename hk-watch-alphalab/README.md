@@ -65,14 +65,14 @@ python -m pytest -q                         # 离线测试
 
 ### 数据源优先级
 
-1. **同花顺 iFinD**：需要有效的 `ths_token`（refresh token）；配置为第一优先级，覆盖 quote / bars。
+1. **同花顺 iFinD**：需要有效的 refresh token（工作流优先读取仓库 Secret `REFRESH_TOKEN`，兼容 `ths_token`）；配置为第一优先级，覆盖 quote / bars。
 2. **新浪**：免 token 的港股实时快照；新浪公开接口没有可靠的分钟历史 K 线，因此 bars 自动落到免费源。
 3. **免费源**：腾讯 qt.gtimg.cn（快照）、腾讯分时接口（当日分钟线，可聚合 5m）、Yahoo Chart（5m 历史，约 60 天；1m 约 7 天）作为备选。
 4. 每次回退失败会写入看板 `fetch_errors`，但只要有可用回退，在看板上会标明实际来源（`SINA`/`TENCENT`/`YAHOO`/`THS`）。
 5. `settings.yaml` 中 `provider_order_quote` / `provider_order_bars` 可调整顺序。
 
-> 当前部署环境里 `ths_token` Secret 的 refresh token 已过期，因此页面会走新浪/腾讯/Yahoo 回退；
-> 在 iFinD 更新 Secret 后无需改代码，同花顺会自动恢复为第一优先级。
+> 仓库工作流优先读取 `REFRESH_TOKEN` Secret，未设置时回退到旧的 `ths_token`。refresh token 过期时页面会自动回退到新浪/腾讯/Yahoo；
+> 更新有效 token 后无需改代码，同花顺会自动恢复为第一优先级。
 
 ## 3. 指标、冷却与健康守卫（与 AlphaLab 契约一致）
 
@@ -96,7 +96,7 @@ python -m pytest -q                         # 离线测试
   → 上传 Pages 产物 → `actions/deploy-pages`。
 - Secrets（仓库 Settings → Secrets and variables → Actions）：
   - `pushplus_token`（必需；微信推送）
-  - `ths_token`（可选；有效的 iFinD refresh_token，过期时自动回退）
+  - `REFRESH_TOKEN` 或 `ths_token`（可选；有效的 iFinD refresh_token，工作流优先使用前者，过期时自动回退）
 - `workflow_dispatch` 可手动触发：
   - `force_summary=true`：立即发送一次汇总（验证推送；不会改变每天 3 次的时间表状态）；
   - `no_push=true`：只更新页面不推送。

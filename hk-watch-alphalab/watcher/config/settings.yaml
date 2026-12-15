@@ -10,7 +10,7 @@ providers:
     enabled: true
     base_url: "https://quantapi.51ifind.com/api/v1"
     timeout_seconds: 20
-    refresh_token_env: ["ths_token", "THS_REFRESH_TOKEN", "THS_TOKEN", "IFIND_REFRESH_TOKEN"]
+    refresh_token_env: ["ths_token", "REFRESH_TOKEN", "THS_REFRESH_TOKEN", "THS_TOKEN", "IFIND_REFRESH_TOKEN"]
     quote_indicators: "tradeDate,tradeTime,preClose,open,high,low,latest,avgPrice,changeRatio"
     bar_indicators: "open,high,low,close,volume,amount"
   sina:
