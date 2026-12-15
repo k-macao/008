@@ -1,0 +1,42 @@
+name: Test environment connectivity
+
+on:
+  workflow_dispatch:
+    inputs:
+      send_pushplus:
+        description: Actually send one PushPlus test message to WeChat
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # GitHub Secrets are case-insensitive; names deliberately match the supplied env vars.
+      sina_token: ${{ secrets.sina_token }}
+      pushplus_token: ${{ secrets.pushplus_token }}
+      j10_token: ${{ secrets.j10_token }}
+      deepseek_token: ${{ secrets.deepseek_token }}
+      ths_token: ${{ secrets.ths_token }}
+      PUSHPLUS_SEND: ${{ inputs.send_pushplus && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run offline tests
+        run: python -m pytest -q
+      - name: Check required secrets are injected
+        run: python -m app.run_tests --check-only
+      - name: Run service smoke tests
+        run: python -m app.run_tests --json
