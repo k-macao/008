@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "sinafinance-http": {
+      "type": "streamable-http",
+      "url": "https://mcp.finance.sina.com.cn/mcp-http",
+      "headers": {
+        "X-Auth-Token": "${sina_token}"
+      }
+    },
+    "jin10-mcp": {
+      "type": "http",
+      "url": "https://mcp.jin10.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${j10_token}"
+      }
+    }
+  }
+}
