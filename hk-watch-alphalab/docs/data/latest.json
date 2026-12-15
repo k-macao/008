@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-15T23:29:00.737394+08:00",
-  "now_hkt": "2026-12-15T23:29:00.737394+08:00",
+  "generated_at": "2026-12-15T23:36:26.356492+08:00",
+  "now_hkt": "2026-12-15T23:36:26.356492+08:00",
   "session": "CLOSED",
   "session_label": "休市",
   "market_open": false,
@@ -64,7 +64,7 @@
     "stale": false,
     "no_heartbeat": false,
     "jump": false,
-    "delay_seconds": 26405.737394,
+    "delay_seconds": 26851.356492,
     "heartbeat_age_seconds": 0.0,
     "reason": "非交易时段，不判定行情延迟",
     "source": "sina",
@@ -77,7 +77,7 @@
         "stale": false,
         "no_heartbeat": false,
         "jump": false,
-        "delay_seconds": 26405.737394,
+        "delay_seconds": 26851.356492,
         "heartbeat_age_seconds": 0.0,
         "reason": "非交易时段，不判定行情延迟",
         "source": "sina"
@@ -116,8 +116,8 @@
         "low": 13.390000343322754,
         "volume": 1414725.0,
         "turnover": 18999757.181739807,
-        "day_vwap": 12.958676824440118,
-        "vwap_deviation_pct": 3.6371265918658136,
+        "day_vwap": 12.958467749280638,
+        "vwap_deviation_pct": 3.6387986991850862,
         "atr14": 0.04571424211774554,
         "atr_norm_move": 0.875,
         "ret_1m_pct": 0.0,
@@ -126,8 +126,8 @@
         "ret_30m_pct": 0.07451735339034649,
         "session_ret_pct": 3.9473701692742447,
         "volume_5m": 1414725.0,
-        "baseline_volume_5m": 1244568.2,
-        "volume_ratio_5m": 1.136719546586519,
+        "baseline_volume_5m": 1244488.2,
+        "volume_ratio_5m": 1.136792618845241,
         "volume_20m": 4990025.0,
         "baseline_volume_20m": 4161591.0,
         "volume_ratio_20m": 1.1990666550364992,
@@ -183,7 +183,7 @@
         },
         {
           "t": "2026-12-15T10:20:00+08:00",
-          "c": 13.050000190734863
+          "c": 13.039999961853027
         },
         {
           "t": "2026-12-15T10:25:00+08:00",
@@ -569,7 +569,7 @@
         },
         {
           "t": "2026-12-15T13:10:00+08:00",
-          "c": 1134000.0
+          "c": 1135000.0
         },
         {
           "t": "2026-12-15T13:15:00+08:00",
@@ -639,32 +639,32 @@
     "sent_today": [],
     "next_slot": "12-16 10:15",
     "last_summary_at": null,
-    "last_result": "push disabled"
+    "last_result": "waiting for next slot"
   },
   "fetch_errors": [
     {
       "symbol": "07709.HK",
       "kind": "quote",
       "provider": "ths",
-      "error": "ths: refresh_token not configured"
+      "error": "ths login failed: Client error '401 Unauthorized' for url 'https://quantapi.51ifind.com/api/v1/get_access_token'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401"
     },
     {
       "symbol": "KRX:000660",
       "kind": "quote",
       "provider": "ths",
-      "error": "ths: refresh_token not configured"
+      "error": "ths login failed: Client error '401 Unauthorized' for url 'https://quantapi.51ifind.com/api/v1/get_access_token'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401"
     },
     {
       "symbol": "07709.HK",
       "kind": "bars",
       "provider": "ths",
-      "error": "ths: refresh_token not configured"
+      "error": "ths login failed: Client error '401 Unauthorized' for url 'https://quantapi.51ifind.com/api/v1/get_access_token'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401"
     },
     {
       "symbol": "KRX:000660",
       "kind": "bars",
       "provider": "ths",
-      "error": "ths: refresh_token not configured"
+      "error": "ths login failed: Client error '401 Unauthorized' for url 'https://quantapi.51ifind.com/api/v1/get_access_token'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401"
     }
   ],
   "page_title": "HK-WATCH // ALPHALAB",
