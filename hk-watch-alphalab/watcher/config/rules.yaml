@@ -1,0 +1,20 @@
+version: 1
+rules:
+  - id: volume_vwap_breakout
+    description: High relative volume with price above session VWAP
+    enabled: true
+    severity: high
+    sessions: [CONTINUOUS_AM, CONTINUOUS_PM]
+    cooldown_seconds: 900
+    conditions:
+      volume_ratio_gte: 2.0
+      vwap_deviation_pct_gte: 0.8
+
+  - id: linked_asset_divergence
+    description: Instrument move diverges from linked underlying/index basket
+    enabled: true
+    severity: medium
+    sessions: [CONTINUOUS_AM, CONTINUOUS_PM]
+    cooldown_seconds: 1800
+    conditions:
+      linked_deviation_pct_gte: 1.0

@@ -1,5 +1,8 @@
 # 008 — 测试环境连通性测试
 
+## HK Watch AlphaLab
+港股离线研究与确定性盯盘子项目已放在 [`hk-watch-alphalab/`](hk-watch-alphalab/README.md)，包含时段标注、因果特征、防泄漏测试、规则引擎与可插拔行情 Feed。
+
 测试环境项目：统一验证 5 个已在 GitHub Secrets 中配置的 Token 的连通性。
 
 | # | 服务 | GitHub Secret（环境变量名） | 接入方式 |

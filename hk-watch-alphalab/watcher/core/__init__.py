@@ -1,0 +1,1 @@
+"""Pure, deterministic watcher core."""

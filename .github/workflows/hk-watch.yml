@@ -1,0 +1,35 @@
+name: HK Watch AlphaLab tests
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "hk-watch-alphalab/**"
+      - ".github/workflows/hk-watch.yml"
+  pull_request:
+    paths:
+      - "hk-watch-alphalab/**"
+      - ".github/workflows/hk-watch.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: hk-watch-alphalab/requirements.txt
+      - name: Install watcher dependencies
+        run: python -m pip install -r hk-watch-alphalab/requirements.txt
+      - name: Run leakage and watcher tests
+        working-directory: hk-watch-alphalab
+        run: pytest -q
+      - name: Run CSV replay smoke test
+        working-directory: hk-watch-alphalab
+        run: python -m watcher.main --csv sample_ticks.csv --max-ticks 4

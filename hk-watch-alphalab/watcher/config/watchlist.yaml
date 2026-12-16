@@ -1,0 +1,16 @@
+timezone: Asia/Hong_Kong
+instruments:
+  - symbol: 07709.HK
+    name: Example HK instrument
+    kind: equity
+    links:
+      - symbol: 00700.HK
+        role: underlying
+        weight: 1.0
+      - symbol: HSI
+        role: index
+        weight: 0.5
+      - symbol: USDHKD
+        role: fx
+        weight: 0.0
+# Replace examples/weights with reviewed instrument-specific mappings before live use.
