@@ -1,5 +1,5 @@
 # 盯盘标的与数据源代码映射
-version: "2026.12.15-v1"
+version: "2026.12.16-v1"
 
 benchmarks:
   - code: "KRX:000660"
@@ -24,3 +24,5 @@ symbols:
       sina: "hk07709"
       tencent: "hk07709"
       yahoo: "7709.HK"
+      # AlphaPilot lists HK instruments with four digits (no leading zero).
+      alphapilot: "7709.HK"

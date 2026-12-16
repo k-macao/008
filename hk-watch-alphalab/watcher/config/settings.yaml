@@ -28,6 +28,12 @@ providers:
     range_1m: "5d"
     range_5m: "1mo"
     range_1d: "1y"
+  alphapilot:
+    # Optional daily-only research source; not used by the intraday watcher.
+    enabled: true
+    oauth_home: "~/.alphapilot"
+    mcp_url: "https://api.alphapilot.tech/mcp"
+    timeout_seconds: 30
 
 bars:
   interval: "5m"

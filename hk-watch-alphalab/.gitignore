@@ -6,6 +6,7 @@ venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+pytest-of-*/
 *.egg-info/
 
 # raw/processed market data (regenerate with scripts/build_dataset.py)

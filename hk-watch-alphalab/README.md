@@ -5,6 +5,7 @@
 - 只读行情、只看盘、只告警：**仓库中没有任何券商、下单、撤单、改单或资金划转接口**。
 - 目标标的：`07709.HK`（南方两倍做多海力士，2x 杠杆 ETF），关联基准 `KRX:000660`。
 - 离线侧：`alphalab_task/` 把规则发现任务交给 Morgan Stanley MSML 的 AlphaLab。
+- 可选的日线研究补充：AlphaPilot 港股日线 + Yahoo 的 KRX 000660 日线基准，独立于 5 分钟 AlphaLab 数据集。
 - 实时侧：`watcher/` 以确定性方式计算因果指标、匹配规则、执行冷却去重、做数据健康守卫，并输出 DOS 复古风静态看板。
 - 自动化：GitHub Actions 盘中每 15 分钟刷新页面数据；每天 3 次（默认 10:15 / 13:15 / 15:45 HKT）通过 PushPlus 推送微信汇总。
 
@@ -23,15 +24,18 @@ hk-watch-alphalab/
 │   ├── prepare_workspace.py    # 生成隔离 workspace + config.json
 │   └── export_rules.py         # best_rules.yaml -> watcher/config/rules.yaml
 ├── data/
-│   ├── raw/                    # 原始 5m bars CSV（git 忽略，可重建）
+│   ├── raw/                    # 原始 5m bars / AlphaPilot 日线缓存（git 忽略，可重建）
+│   │   └── alphapilot/         # AlphaPilot 年度日线 Parquet 与 index.json
 │   └── processed/
-│       └── hk_watch_dataset.parquet  # AlphaLab 数据集（git 忽略，可重建）
+│       ├── hk_watch_dataset.parquet  # AlphaLab 5m 数据集（git 忽略，可重建）
+│       └── hk_daily_research.parquet # 可选日线研究数据集（git 忽略，可重建）
 ├── watcher/
 │   ├── config/
 │   │   ├── watchlist.yaml      # 标的 + benchmark + 各数据源代码映射
 │   │   ├── rules.yaml          # 规则契约（AlphaLab 导出目标）
 │   │   └── settings.yaml       # 数据源优先级、健康阈值、推送时段
 │   ├── collectors/hk_feed.py   # 同花顺 → 新浪 → 腾讯/Yahoo 多源回退
+│   ├── collectors/alphapilot.py # 可选 AlphaPilot 日线 MCP 客户端
 │   ├── core/
 │   │   ├── session_tagger.py   # HKT 交易时段
 │   │   ├── indicator_engine.py # 严格因果的流式指标
@@ -43,6 +47,7 @@ hk-watch-alphalab/
 │   │   └── templates/          # index.html + CSS + JS（CRT 扫描线/等宽终端风）
 │   └── main.py                 # 主循环 / --once 单次周期
 ├── scripts/build_dataset.py    # 拉取真实 5m 行情并生成 AlphaLab parquet
+├── scripts/build_alphapilot_daily.py  # AlphaPilot 日线 + Yahoo 基准日线
 ├── tests/                      # 无泄漏、时段、冷却、健康、数据源、主流程、导出测试
 ├── docs/                       # GitHub Pages 产物（index.html + data/latest.json + state.json）
 └── external/MSML/              # 稀疏克隆的 AlphaLab 上游（git 忽略）
@@ -70,6 +75,8 @@ python -m pytest -q                         # 离线测试
 3. **免费源**：腾讯 qt.gtimg.cn（快照）、腾讯分时接口（当日分钟线，可聚合 5m）、Yahoo Chart（5m 历史，约 60 天；1m 约 7 天）作为备选。
 4. 每次回退失败会写入看板 `fetch_errors`，但只要有可用回退，在看板上会标明实际来源（`SINA`/`TENCENT`/`YAHOO`/`THS`）。
 5. `settings.yaml` 中 `provider_order_quote` / `provider_order_bars` 可调整顺序。
+
+6. **AlphaPilot（可选离线日线）**：通过 OAuth 保护的 MCP 获取港股日线，仅用于离线研究，不进入盘中 `provider_order_*` 回退序列；KRX 000660 基准仍由 Yahoo 补齐。详见 5.5。
 
 > 仓库工作流优先读取 `REFRESH_TOKEN` Secret，未设置时回退到旧的 `ths_token`。refresh token 过期时页面会自动回退到新浪/腾讯/Yahoo；
 > 更新有效 token 后无需改代码，同花顺会自动恢复为第一优先级。
@@ -163,9 +170,34 @@ experiments 的候选规则中选择；选择指标时只使用验证集 precisi
 
 AlphaLab 跑完并导出后，此文件可被新规则覆盖，无需改 watcher 代码。
 
+### 5.5 AlphaPilot 日线补充数据（可选）
+
+AlphaPilot 的港股数据是**日线**，通过 OAuth 保护的远程 MCP 提供；它不是盘中数据源，也不会改变上面的 5 分钟 AlphaLab 数据集。
+
+先决条件：本机已完成 AlphaPilot 的 OAuth 接入（AlphaPilot agent setup 或 DSH AlphaPilot connector），授权文件位于 `~/.alphapilot`；可用环境变量 `ALPHAPILOT_HOME` 或 `settings.yaml` 的 `providers.alphapilot.oauth_home` 覆盖。安装数据依赖：`pip install -r requirements-data.txt`。
+
+```powershell
+cd hk-watch-alphalab
+python scripts/build_alphapilot_daily.py
+python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
+```
+
+输出：
+
+- `data/processed/hk_daily_research.parquet`：目标 AlphaPilot 日线 + 基准 Yahoo 日线；
+- `data/raw/alphapilot/kline_1d_hk_YYYY.parquet`、`index.json`：AlphaPilot 原始年度日线缓存；
+- `data/raw/07709.HK_1d.csv`、`data/raw/KRX_000660_1d.csv`：过滤后的目标/基准日线。
+
+字段：`timestamp, symbol, benchmark_symbol, leverage, target_currency, benchmark_currency, open, high, low, close, volume, target_return_1d_pct, benchmark_date, benchmark_close, benchmark_return_1d_pct, benchmark_gap_days, target_source, benchmark_source`。
+
+- 目标：`07709.HK` 在 AlphaPilot 的代码是四位的 `7709.HK`；映射写在 `watchlist.yaml` 的 `provider_symbols.alphapilot`。
+- 基准：AlphaPilot 不覆盖 KRX 000660，因此 `benchmark_close`/收益来自 Yahoo 日线；基准按目标交易日做因果 as-of 对齐，`benchmark_gap_days` 记录基准节假日等滞后天数。
+- 刷新：每次生成本年会重新下载 AlphaPilot 当前年度文件；历史年度默认复用缓存，`--refresh` 可强制重下。
+- 限制：AlphaPilot 港股只有日线、没有分钟线/实时行情，字段没有 `turnover`/`vwap`，因此不能用于 5 分钟 AlphaLab 数据集或盘中 watcher；日线基准也仅覆盖到最新可用的 Yahoo 交易日。
+
 ## 6. 测试覆盖
 
-`python -m pytest -q`（65 项）覆盖：
+`python -m pytest -q`（82 项）覆盖：
 - 时段边界、周末/节假日/时区转换、竞价隔离；
 - 指标因果性：追加未来 bars、篡改未来价格、基准未来数据不能改变早期快照；
 - 竞价 bar 不污染 VWAP/ATR/量比；
@@ -173,13 +205,15 @@ AlphaLab 跑完并导出后，此文件可被新规则覆盖，无需改 watcher
 - 数据源解析（新浪/腾讯/THS/Yahoo）与主备回退；
 - 健康守卫延迟、心跳、跳价、恢复、状态持久化；
 - 主流程写出页面 JSON/状态、规则触发、每日三次推送窗口与暂停时推送内容抑制；
-- 导出脚本与 AlphaLab workspace 准备。
+- 导出脚本与 AlphaLab workspace 准备；
+- AlphaPilot 代码映射、MCP 响应解析、过期 refresh token 刷新、AlphaPilot/Yahoo 日线对齐与日线数据集合并。
 
 ## 7. 重要限制与安全说明
 
 - **无交易能力**：不包含也不应添加任何券商、下单、撤单、资金交易接口；仅用于盯盘提醒。
 - 免费数据可能有延迟、缺口或成交量/成交额口径差异；看板 `fetch_errors` 与 `FEED` 状态会暴露回退和异常。
+- AlphaPilot 日线是独立补充：仅覆盖港股日线、没有 KRX 000660，不能替代 5 分钟实时盯盘；其基准由 Yahoo 日线补齐。
 - GitHub Actions 的 cron 只能精确到约 5 分钟且可能排队延迟；盘中每 15 分钟刷新，不是交易所级 tick 实时推送。
 - 交易所公众假期未内置日历；假期会出现无新 bar/行情滞后，健康守卫会标记异常而非伪造数据。
 - AlphaLab 完整运行需要 LLM provider API key 和预算；本仓库已准备好任务包、adapter、导出器与数据集生成器，但未在当前环境启动付费 campaign。
-- 所有 Token 只从环境变量/Secrets 读取；不要把 `.env` 或 token 提交到仓库。
+- iFinD/PushPlus 等 Token 只从环境变量/Secrets 读取；AlphaPilot OAuth 授权只从本机 `~/.alphapilot`（或 `ALPHAPILOT_HOME`）读取。不要把 `.env`、token 或 `.alphapilot` 授权文件提交到仓库。
