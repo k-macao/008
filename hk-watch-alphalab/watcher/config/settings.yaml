@@ -65,6 +65,12 @@ top_volume:
   sort_by: "volume"            # volume / turnover
   timeout_seconds: 15
 
+# A+H 两地上市公司，按 H 股成交量排序
+ah_volume:
+  enabled: true
+  top_n: 10
+  timeout_seconds: 15
+
 # 分级通知：优先级越高的通道收越少的消息
 notifications:
   pushplus:

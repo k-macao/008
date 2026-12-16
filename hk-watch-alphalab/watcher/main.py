@@ -25,9 +25,12 @@ from typing import Any
 
 from watcher.collectors.hk_feed import FeedError, HKFeed
 from watcher.collectors.hk_market import (
+    AH_SORT_LABEL,
+    AH_UNIVERSE_LABEL,
     VOLUME_RATIO_HIGH,
     SORT_LABELS,
     UNIVERSE_LABELS,
+    fetch_ah_top_volume,
     fetch_hk_top_volume,
 )
 from watcher.config_loader import Instrument, Settings, Watchlist, load_config
@@ -570,18 +573,154 @@ def _render_top_volume(
             f"<td>{star}{name_html}<br>"
             f"<font color='#7d91b3'>{html_escape(code)}{kind_suffix}</font>"
             f"{signal_html}</td>"
-            f"<td align='right' nowrap>{price}</td>"
-            f"<td align='right' nowrap><font color='{change_color}'>{change}</font></td>"
-            f"<td align='right' nowrap>{volume}</td>"
-            f"<td align='right' nowrap>{turnover}</td>"
-            f"<td align='right' nowrap>{ratio}</td>"
-            f"<td align='right' nowrap><font color='{flow_color}'>{flow}</font></td>"
+            f"<td align='right'>{price}</td>"
+            f"<td align='right'><font color='{change_color}'>{change}</font></td>"
+            f"<td align='right'>{volume}</td>"
+            f"<td align='right'>{turnover}</td>"
+            f"<td align='right'>{ratio}</td>"
+            f"<td align='right'><font color='{flow_color}'>{flow}</font></td>"
             "</tr>"
         )
         text_lines.append(
             f"{str(row.get('rank') or '').rjust(2, '0')} {star}{name} {code} "
             f"{price} {change} | 量 {volume}股 额 {turnover}港元 "
             f"量比 {ratio} 主力 {_fmt_scaled(row.get('main_inflow'), '港元', signed=True)} | {signal}"
+        )
+    html_parts.append("</table></div>")
+    return html_parts, text_lines
+
+
+def _ah_brief_label(brief: Any, value_formatter: Any) -> str:
+    if not isinstance(brief, dict):
+        return ""
+    name = str(brief.get("name") or brief.get("h_code") or "--")
+    return f"{name} {value_formatter(brief.get('value'))}"
+
+
+def _render_ah_top_volume(
+    ah_top_volume: dict[str, Any],
+) -> tuple[list[str], list[str]]:
+    rows = ah_top_volume.get("rows") or []
+    errors = [str(item) for item in (ah_top_volume.get("errors") or []) if item]
+    label = str(ah_top_volume.get("universe_label") or ah_top_volume.get("universe") or "")
+    sort_label = str(ah_top_volume.get("sort_label") or ah_top_volume.get("sort_by") or AH_SORT_LABEL)
+    as_of = _market_time(ah_top_volume.get("as_of"))
+    title = f"{label} · {sort_label} TOP10"
+    source = f"来源：东方财富 AH股（约15分钟延迟） · {as_of} HKT · 按H股成交量（股）"
+    html_parts: list[str] = []
+    text_lines: list[str] = [""]
+    if not rows:
+        message = f"{title}：未获取到排行数据"
+        if errors:
+            message += f"（{'; '.join(errors)[:180]}）"
+        html_parts.append(
+            f"<div style='margin-top:10px;border-top:1px dotted #23f0ff;padding-top:6px;"
+            f"color:#ffd74a'>{html_escape(message)}</div>"
+        )
+        text_lines.append(message)
+        return html_parts, text_lines
+
+    summary = ah_top_volume.get("summary") or {}
+    summary_line = (
+        f"H股合计成交量 {_fmt_scaled(summary.get('total_h_volume'), '股')} · "
+        f"H成交额 {_fmt_scaled(summary.get('total_h_turnover'), '港元')}；"
+        f"上涨 {summary.get('advancers', 0)} / 下跌 {summary.get('decliners', 0)}；"
+        f"H量比≥{VOLUME_RATIO_HIGH:.1f} {summary.get('high_volume_ratio', 0)}只；"
+        f"H主力净流入 {summary.get('main_inflow_positive', 0)}只"
+    )
+    leader_parts: list[str] = []
+    if summary.get("top_h_volume"):
+        leader_parts.append(
+            "H成交量第一 " + _ah_brief_label(summary["top_h_volume"], lambda v: _fmt_scaled(v, "股"))
+        )
+    if summary.get("top_h_turnover"):
+        leader_parts.append(
+            "H成交额第一 " + _ah_brief_label(summary["top_h_turnover"], lambda v: _fmt_scaled(v, "港元"))
+        )
+    if summary.get("top_h_volume_ratio"):
+        leader_parts.append(
+            "H量比最高 " + _ah_brief_label(summary["top_h_volume_ratio"], _fmt_ratio)
+        )
+    leaders_line = " · ".join(leader_parts)
+    partial_note = "部分数据源失败：" + "; ".join(errors)[:180] if errors else ""
+
+    html_parts.append(
+        "<div style='margin-top:12px;border-top:1px dotted #23f0ff;padding-top:8px'></div>"
+    )
+    html_parts.append(f"<div style='color:#ffd74a;font-weight:bold'>{html_escape(title)}</div>")
+    html_parts.append(f"<div style='color:#7d91b3;font-size:11px'>{html_escape(source)}</div>")
+    html_parts.append(
+        f"<div style='font-size:11px;margin-top:3px'>{html_escape(summary_line)}</div>"
+    )
+    if leaders_line:
+        html_parts.append(
+            f"<div style='font-size:11px;color:#23f0ff'>{html_escape(leaders_line)}</div>"
+        )
+    if partial_note:
+        html_parts.append(
+            f"<div style='font-size:11px;color:#ff5c5c'>{html_escape(partial_note)}</div>"
+        )
+
+    text_lines.append(f"{title} · {source}")
+    text_lines.append(summary_line)
+    if leaders_line:
+        text_lines.append(leaders_line)
+    if partial_note:
+        text_lines.append(partial_note)
+
+    html_parts.append(
+        "<div style='overflow-x:auto'><table width='100%' cellspacing='0' "
+        "cellpadding='3' style='border-collapse:collapse;font-size:10px;"
+        "margin-top:4px'><tr>"
+        "<th align='left'>#</th><th align='left'>A+H 公司</th>"
+        "<th align='right'>H股(港元)</th><th align='right'>A股(人民币)</th>"
+        "<th align='right'>H成交量(股)</th><th align='right'>H成交额(港元)</th>"
+        "<th align='right'>H量比</th></tr>"
+    )
+    text_lines.append("")
+    for row in rows:
+        name = str(row.get("name") or "")
+        a_code = str(row.get("a_code") or "")
+        h_code = str(row.get("h_code") or "")
+        signal = str(row.get("signal") or "")
+        h_price = _fmt_price(row.get("h_price"))
+        h_change = _fmt_pct(row.get("h_change_pct"))
+        a_price = _fmt_price(row.get("a_price"))
+        a_change = _fmt_pct(row.get("a_change_pct"))
+        h_volume = _fmt_scaled(row.get("h_volume"))
+        h_turnover = _fmt_scaled(row.get("h_turnover"))
+        h_ratio = _fmt_ratio(row.get("h_volume_ratio"))
+        h_change_value = row.get("h_change_pct")
+        a_change_value = row.get("a_change_pct")
+        h_change_color = (
+            "#ff5c5c" if isinstance(h_change_value, (int, float)) and h_change_value > 0
+            else "#5dff5d" if isinstance(h_change_value, (int, float)) and h_change_value < 0
+            else "#ccf7ff"
+        )
+        a_change_color = (
+            "#ff5c5c" if isinstance(a_change_value, (int, float)) and a_change_value > 0
+            else "#5dff5d" if isinstance(a_change_value, (int, float)) and a_change_value < 0
+            else "#ccf7ff"
+        )
+        html_parts.append(
+            "<tr>"
+            f"<td>{html_escape(str(row.get('rank') or ''))}</td>"
+            f"<td><b>{html_escape(name)}</b><br>"
+            f"<font color='#7d91b3'>H {html_escape(h_code)} · A {html_escape(a_code)}</font>"
+            f"<br><font color='#7d91b3'>H {html_escape(signal)}</font></td>"
+            f"<td align='right'>{h_price} "
+            f"<font color='{h_change_color}'>{h_change}</font></td>"
+            f"<td align='right'>{a_price} "
+            f"<font color='{a_change_color}'>{a_change}</font></td>"
+            f"<td align='right'>{h_volume}</td>"
+            f"<td align='right'>{h_turnover}</td>"
+            f"<td align='right'>{h_ratio}</td>"
+            "</tr>"
+        )
+        text_lines.append(
+            f"{str(row.get('rank') or '').rjust(2, '0')} {name} "
+            f"H {h_code} A {a_code} | H {h_price} {h_change} | A {a_price} {a_change} | "
+            f"H量 {h_volume}股 额 {h_turnover}港元 量比 {h_ratio} | H {signal}"
         )
     html_parts.append("</table></div>")
     return html_parts, text_lines
@@ -595,6 +734,7 @@ def _build_summary_message(payload: dict[str, Any], settings: Settings) -> Notif
     symbols = payload.get("symbols") or []
     alerts = payload.get("alerts") or []
     top_volume = payload.get("top_volume")
+    ah_top_volume = payload.get("ah_top_volume")
     page_url = str(payload.get("page_url") or "")
     first = symbols[0] if symbols else None
     if first and first.get("quote"):
@@ -609,6 +749,8 @@ def _build_summary_message(payload: dict[str, Any], settings: Settings) -> Notif
         title = "⚠ " + title + " | FEED PAUSED"
     if isinstance(top_volume, dict) and top_volume.get("rows"):
         title = f"{title} | 成交量Top30"
+    if isinstance(ah_top_volume, dict) and ah_top_volume.get("rows"):
+        title = f"{title} | AH Top10"
 
     lines: list[str] = []
     html: list[str] = []
@@ -682,6 +824,11 @@ def _build_summary_message(payload: dict[str, Any], settings: Settings) -> Notif
         top_html, top_text = _render_top_volume(top_volume, highlight_codes)
         html.extend(top_html)
         lines.extend(top_text)
+
+    if isinstance(ah_top_volume, dict):
+        ah_html, ah_text = _render_ah_top_volume(ah_top_volume)
+        html.extend(ah_html)
+        lines.extend(ah_text)
 
     shown_alerts = alerts
     if paused:
@@ -1077,6 +1224,32 @@ def run_cycle(
                     "summary": {},
                 }
                 log.warning("top volume fetch failed: %s", exc)
+        if (
+            push_enabled
+            and (force or due_slot)
+            and settings.ah_volume.enabled
+        ):
+            try:
+                payload["ah_top_volume"] = fetch_ah_top_volume(
+                    limit=settings.ah_volume.top_n,
+                    timeout_seconds=settings.ah_volume.timeout_seconds,
+                    now=now_hkt,
+                )
+            except Exception as exc:  # noqa: BLE001 - keep the regular summary push
+                payload["ah_top_volume"] = {
+                    "as_of": now_hkt.isoformat(),
+                    "source": "eastmoney_ah",
+                    "universe": "ah",
+                    "universe_label": AH_UNIVERSE_LABEL,
+                    "sort_by": "h_volume",
+                    "sort_label": AH_SORT_LABEL,
+                    "count": 0,
+                    "partial": True,
+                    "errors": [str(exc)[:300]],
+                    "rows": [],
+                    "summary": {},
+                }
+                log.warning("AH top volume fetch failed: %s", exc)
         if push_enabled and (force or due_slot):
             message = _build_summary_message(payload, settings)
             notifier = Notifier(settings)

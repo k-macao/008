@@ -250,14 +250,70 @@ def _top_volume_fixture():
     }
 
 
+def _ah_top_volume_fixture():
+    return {
+        "as_of": NOW.isoformat(),
+        "source": "eastmoney_ah",
+        "universe": "ah",
+        "universe_label": "A+H 两地上市",
+        "sort_by": "h_volume",
+        "sort_label": "H股成交量",
+        "count": 1,
+        "partial": False,
+        "errors": [],
+        "rows": [
+            {
+                "rank": 1,
+                "name": "建设银行",
+                "kind": "A+H",
+                "a_code": "601939",
+                "h_code": "00939.HK",
+                "a_price": 11.51,
+                "a_change_pct": 0.09,
+                "h_price": 9.88,
+                "h_change_pct": 1.59,
+                "h_volume": 239084278,
+                "h_turnover": 2353250752,
+                "h_turnover_rate": 0.1,
+                "h_volume_ratio": 1.02,
+                "h_main_inflow": -199717607,
+                "h_main_inflow_pct": -8.49,
+                "signal": "量平涨·换手0.10%·主力流出",
+            }
+        ],
+        "summary": {
+            "count": 1,
+            "total_h_volume": 239084278,
+            "total_h_turnover": 2353250752,
+            "advancers": 1,
+            "decliners": 0,
+            "high_volume_ratio": 0,
+            "main_inflow_positive": 0,
+            "top_h_volume": {
+                "name": "建设银行",
+                "a_code": "601939",
+                "h_code": "00939.HK",
+                "value": 239084278,
+            },
+            "top_h_turnover": None,
+            "top_h_volume_ratio": None,
+        },
+    }
+
+
 def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
     import watcher.main as main_module
 
     captured: dict = {}
+    captured_ah: dict = {}
 
     def fake_fetch(**kwargs):
         captured.update(kwargs)
         return _top_volume_fixture()
+
+    def fake_fetch_ah(**kwargs):
+        captured_ah.update(kwargs)
+        return _ah_top_volume_fixture()
 
     sent = []
 
@@ -273,6 +329,7 @@ def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
             pass
 
     monkeypatch.setattr(main_module, "fetch_hk_top_volume", fake_fetch)
+    monkeypatch.setattr(main_module, "fetch_ah_top_volume", fake_fetch_ah)
     monkeypatch.setattr(main_module, "Notifier", FakeNotifier)
     payload = run_cycle(
         ROOT / "watcher" / "config",
@@ -286,8 +343,13 @@ def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
     assert captured["universe"] == "hk_stocks_etfs"
     assert captured["sort_by"] == "volume"
     assert captured["now"] == NOW
+    assert captured_ah["limit"] == 10
+    assert captured_ah["now"] == NOW
     assert payload["top_volume"]["rows"][0]["code"] == TARGET
+    assert payload["ah_top_volume"]["rows"][0]["h_code"] == "00939.HK"
     assert len(sent) == 1
     assert "成交量 TOP30" in sent[0].text
     assert "自选股" in sent[0].text
+    assert "A+H 两地上市 · H股成交量 TOP10" in sent[0].text
     assert "成交量Top30" in sent[0].title
+    assert "AH Top10" in sent[0].title

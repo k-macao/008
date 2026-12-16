@@ -97,6 +97,13 @@ class TopVolumeConfig:
 
 
 @dataclass
+class AHVolumeConfig:
+    enabled: bool = False
+    top_n: int = 10
+    timeout_seconds: float = 15.0
+
+
+@dataclass
 class Settings:
     timezone: str = "Asia/Hong_Kong"
     provider_order_quote: list[str] = field(
@@ -111,6 +118,7 @@ class Settings:
     health: HealthConfig = field(default_factory=HealthConfig)
     push: PushConfig = field(default_factory=PushConfig)
     top_volume: TopVolumeConfig = field(default_factory=TopVolumeConfig)
+    ah_volume: AHVolumeConfig = field(default_factory=AHVolumeConfig)
     notifications: dict[str, dict[str, Any]] = field(default_factory=dict)
     docs_dir: str = "docs"
     state_file: str = "docs/data/state.json"
@@ -189,6 +197,7 @@ def load_settings(path: str | Path) -> Settings:
     health_raw = raw.get("health") or {}
     push_raw = raw.get("push") or {}
     top_volume_raw = raw.get("top_volume") or {}
+    ah_volume_raw = raw.get("ah_volume") or {}
     bars = BarsConfig(
         interval=str(bars_raw.get("interval", "5m")),
         lookback_days=int(bars_raw.get("lookback_days", 10)),
@@ -224,6 +233,11 @@ def load_settings(path: str | Path) -> Settings:
         sort_by=str(top_volume_raw.get("sort_by", "volume")),
         timeout_seconds=float(top_volume_raw.get("timeout_seconds", 15.0)),
     )
+    ah_volume = AHVolumeConfig(
+        enabled=bool(ah_volume_raw.get("enabled", False)),
+        top_n=int(ah_volume_raw.get("top_n", 10)),
+        timeout_seconds=float(ah_volume_raw.get("timeout_seconds", 15.0)),
+    )
     return Settings(
         timezone=str(raw.get("timezone", "Asia/Hong_Kong")),
         provider_order_quote=[str(p) for p in (raw.get("provider_order_quote") or ["ths", "sina", "tencent", "yahoo"])],
@@ -234,6 +248,7 @@ def load_settings(path: str | Path) -> Settings:
         health=health,
         push=push,
         top_volume=top_volume,
+        ah_volume=ah_volume,
         notifications={
             str(k): dict(v or {}) for k, v in (raw.get("notifications") or {}).items()
         },

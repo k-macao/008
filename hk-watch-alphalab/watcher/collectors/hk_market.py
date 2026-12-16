@@ -53,6 +53,9 @@ FIELDS = (
     "f2,f3,f4,f5,f6,f7,f8,f9,f10,f12,f13,f14,f15,f16,f17,f18,"
     "f20,f21,f100,f62,f184"
 )
+AH_FIELDS = "f193,f191,f12,f2,f3,f5,f6,f8,f10,f62,f184,f186,f187"
+AH_UNIVERSE_LABEL = "A+H 两地上市"
+AH_SORT_LABEL = "H股成交量"
 
 
 class MarketScanError(RuntimeError):
@@ -280,6 +283,186 @@ def summarize_top_volume(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "top_inflow": brief_or_none(top_inflow, "main_inflow"),
         "top_outflow": brief_or_none(top_outflow, "main_inflow"),
         "top_industries": top_industries,
+    }
+
+
+def _fetch_ah_list(client: httpx.Client, *, page_size: int) -> list[dict[str, Any]]:
+    params = {
+        "pn": 1,
+        "pz": page_size,
+        "po": 1,
+        "np": 1,
+        "fltt": 2,
+        "invt": 2,
+        "fid": "f5",
+        "fs": "b:DLMK0101",
+        "fields": AH_FIELDS,
+    }
+    last_error: Exception | None = None
+    for _ in range(2):
+        try:
+            response = client.get(
+                EASTMONEY_CLIST_URL,
+                params=params,
+                headers={"Referer": EASTMONEY_REFERER},
+            )
+            response.raise_for_status()
+            payload = response.json()
+            data = payload.get("data") if isinstance(payload, dict) else None
+            rows = data.get("diff") if isinstance(data, dict) else None
+            if rows is None:
+                raise MarketScanError("Eastmoney AH response has no data.diff")
+            if isinstance(rows, dict):
+                rows = list(rows.values())
+            if not isinstance(rows, list):
+                raise MarketScanError("Eastmoney AH data.diff is not a list")
+            return [row for row in rows if isinstance(row, dict)]
+        except (httpx.HTTPError, ValueError, MarketScanError) as exc:
+            last_error = exc
+    raise MarketScanError(
+        f"Eastmoney AH list request failed: {str(last_error)[:300]}"
+    )
+
+
+def _normalize_ah_row(raw: dict[str, Any]) -> dict[str, Any] | None:
+    h_code = _code(raw.get("f12"))
+    a_code = _text(raw.get("f191"))
+    h_volume = _number(raw.get("f5"))
+    if not h_code or not a_code or h_volume is None or h_volume <= 0:
+        return None
+    if a_code.isdigit():
+        a_code = a_code.zfill(6)
+    name = _text(raw.get("f193")) or _text(raw.get("f14")) or h_code
+    row: dict[str, Any] = {
+        "rank": 0,
+        "name": name,
+        "kind": "A+H",
+        "a_code": a_code,
+        "h_code": h_code,
+        "a_price": _number(raw.get("f186")),
+        "a_change_pct": _number(raw.get("f187")),
+        "h_price": _number(raw.get("f2")),
+        "h_change_pct": _number(raw.get("f3")),
+        "h_volume": h_volume,
+        "h_turnover": _number(raw.get("f6")),
+        "h_turnover_rate": _number(raw.get("f8")),
+        "h_volume_ratio": _number(raw.get("f10")),
+        "h_main_inflow": _number(raw.get("f62")),
+        "h_main_inflow_pct": _number(raw.get("f184")),
+        "signal": "",
+    }
+    row["signal"] = signal_for(
+        {
+            "volume_ratio": row["h_volume_ratio"],
+            "change_pct": row["h_change_pct"],
+            "turnover_rate": row["h_turnover_rate"],
+            "main_inflow": row["h_main_inflow"],
+        }
+    )
+    return row
+
+
+def _ah_brief(row: dict[str, Any] | None, key: str) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    return {
+        "name": row.get("name"),
+        "a_code": row.get("a_code"),
+        "h_code": row.get("h_code"),
+        "value": row.get(key),
+        "h_change_pct": row.get("h_change_pct"),
+        "h_volume_ratio": row.get("h_volume_ratio"),
+    }
+
+
+def summarize_ah_top_volume(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    advances = sum(
+        1
+        for row in rows
+        if row.get("h_change_pct") is not None
+        and float(row["h_change_pct"]) > FLAT_CHANGE_PCT
+    )
+    declines = sum(
+        1
+        for row in rows
+        if row.get("h_change_pct") is not None
+        and float(row["h_change_pct"]) < -FLAT_CHANGE_PCT
+    )
+    high_ratio = sum(
+        1
+        for row in rows
+        if row.get("h_volume_ratio") is not None
+        and float(row["h_volume_ratio"]) >= VOLUME_RATIO_HIGH
+    )
+    inflow_positive = sum(
+        1
+        for row in rows
+        if row.get("h_main_inflow") is not None
+        and float(row["h_main_inflow"]) > 0
+    )
+    return {
+        "count": len(rows),
+        "total_h_volume": sum(float(row.get("h_volume") or 0) for row in rows),
+        "total_h_turnover": sum(float(row.get("h_turnover") or 0) for row in rows),
+        "advancers": advances,
+        "decliners": declines,
+        "high_volume_ratio": high_ratio,
+        "main_inflow_positive": inflow_positive,
+        "top_h_volume": _ah_brief(_top_row(rows, "h_volume"), "h_volume"),
+        "top_h_turnover": _ah_brief(_top_row(rows, "h_turnover"), "h_turnover"),
+        "top_h_volume_ratio": _ah_brief(
+            _top_row(rows, "h_volume_ratio"), "h_volume_ratio"
+        ),
+    }
+
+
+def fetch_ah_top_volume(
+    *,
+    limit: int = 10,
+    timeout_seconds: float = 15.0,
+    now: datetime | None = None,
+    transport: httpx.BaseTransport | None = None,
+) -> dict[str, Any]:
+    """A+H dual-listed companies ranked by H-share volume."""
+
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    page_size = min(max(limit * 2, 20), 100)
+    with httpx.Client(
+        timeout=timeout_seconds,
+        transport=transport,
+        follow_redirects=True,
+        headers={"User-Agent": DEFAULT_UA},
+    ) as client:
+        raw_rows = _fetch_ah_list(client, page_size=page_size)
+    rows_by_code: dict[str, dict[str, Any]] = {}
+    for raw in raw_rows:
+        row = _normalize_ah_row(raw)
+        if row is None:
+            continue
+        rows_by_code[str(row["h_code"])] = row
+    rows = sorted(
+        rows_by_code.values(),
+        key=lambda row: float(row.get("h_volume") or 0),
+        reverse=True,
+    )[:limit]
+    if not rows:
+        raise MarketScanError("could not fetch any A+H stock rows")
+    for index, row in enumerate(rows, 1):
+        row["rank"] = index
+    as_of = now.astimezone(HKT) if now is not None else datetime.now(HKT)
+    return {
+        "as_of": as_of.isoformat(),
+        "source": "eastmoney_ah",
+        "universe": "ah",
+        "universe_label": AH_UNIVERSE_LABEL,
+        "sort_by": "h_volume",
+        "sort_label": AH_SORT_LABEL,
+        "count": len(rows),
+        "partial": False,
+        "errors": [],
+        "rows": rows,
+        "summary": summarize_ah_top_volume(rows),
     }
 
 

@@ -7,7 +7,7 @@ from datetime import datetime
 import httpx
 import pytest
 
-from watcher.collectors.hk_market import fetch_hk_top_volume
+from watcher.collectors.hk_market import fetch_ah_top_volume, fetch_hk_top_volume
 from watcher.core.session_tagger import HKT
 
 
@@ -177,3 +177,111 @@ def test_top_volume_config_is_loaded():
     assert settings.top_volume.top_n == 30
     assert settings.top_volume.universe == "hk_stocks_etfs"
     assert settings.top_volume.sort_by == "volume"
+    assert settings.ah_volume.enabled is True
+    assert settings.ah_volume.top_n == 10
+
+
+def _ah_raw(
+    *,
+    name: str,
+    a_code: str,
+    h_code: str,
+    h_volume: float | str,
+    h_price: float = 10.0,
+    h_change: float = 1.0,
+    a_price: float = 12.0,
+    a_change: float = 0.5,
+    h_turnover: float = 1_000_000,
+    h_ratio: float = 1.0,
+    h_rate: float | str = 0.5,
+    h_inflow: float = 0.0,
+) -> dict:
+    return {
+        "f193": name,
+        "f191": a_code,
+        "f12": h_code,
+        "f2": h_price,
+        "f3": h_change,
+        "f5": h_volume,
+        "f6": h_turnover,
+        "f8": h_rate,
+        "f10": h_ratio,
+        "f62": h_inflow,
+        "f184": 0.0,
+        "f186": a_price,
+        "f187": a_change,
+    }
+
+
+def _ah_handler(request: httpx.Request) -> httpx.Response:
+    if request.url.params.get("fs") != "b:DLMK0101":
+        return httpx.Response(400, text="unexpected fs")
+    rows = [
+        _ah_raw(
+            name="中国银行",
+            a_code="601988",
+            h_code="03988",
+            h_volume=2_000_000,
+            h_change=1.2,
+            h_ratio=1.0,
+            h_inflow=500_000,
+        ),
+        _ah_raw(
+            name="建设银行",
+            a_code="601939",
+            h_code="00939",
+            h_volume=1_000_000,
+            h_change=-0.5,
+            h_ratio=0.8,
+            h_inflow=-200_000,
+        ),
+        _ah_raw(
+            name="工商银行",
+            a_code="601398",
+            h_code="01398",
+            h_volume=1_500_000,
+            h_change=0.8,
+            h_ratio=1.8,
+            h_inflow=100_000,
+        ),
+        _ah_raw(
+            name="无成交量",
+            a_code="600000",
+            h_code="09999",
+            h_volume="-",
+        ),
+    ]
+    return httpx.Response(200, json={"data": {"diff": rows}})
+
+
+def test_fetch_ah_top_volume_sorts_by_h_share_volume():
+    result = fetch_ah_top_volume(
+        limit=3,
+        now=datetime(2025, 1, 9, 11, 0, tzinfo=HKT),
+        transport=httpx.MockTransport(_ah_handler),
+    )
+    assert [row["name"] for row in result["rows"]] == ["中国银行", "工商银行", "建设银行"]
+    assert [row["h_code"] for row in result["rows"]] == [
+        "03988.HK",
+        "01398.HK",
+        "00939.HK",
+    ]
+    assert result["rows"][0]["a_code"] == "601988"
+    assert result["rows"][0]["kind"] == "A+H"
+    assert result["rows"][0]["h_price"] == 10.0
+    assert result["rows"][0]["a_price"] == 12.0
+    assert result["sort_by"] == "h_volume"
+    assert result["summary"]["count"] == 3
+    assert result["summary"]["total_h_volume"] == pytest.approx(4_500_000)
+    assert result["summary"]["top_h_volume"]["name"] == "中国银行"
+    assert result["summary"]["high_volume_ratio"] == 1
+    assert result["summary"]["main_inflow_positive"] == 2
+
+
+def test_fetch_ah_top_volume_uses_limit():
+    result = fetch_ah_top_volume(
+        limit=1,
+        transport=httpx.MockTransport(_ah_handler),
+    )
+    assert [row["name"] for row in result["rows"]] == ["中国银行"]
+    assert result["rows"][0]["rank"] == 1
