@@ -7,7 +7,7 @@
 - 离线侧：`alphalab_task/` 把规则发现任务交给 Morgan Stanley MSML 的 AlphaLab。
 - 可选的日线研究补充：AlphaPilot 港股日线 + Yahoo 的 KRX 000660 日线基准，独立于 5 分钟 AlphaLab 数据集。
 - 实时侧：`watcher/` 以确定性方式计算因果指标、匹配规则、执行冷却去重、做数据健康守卫，并输出 DOS 复古风静态看板。
-- 自动化：GitHub Actions 盘中每 15 分钟刷新页面数据；每天 3 次（默认 10:15 / 13:15 / 15:45 HKT）通过 PushPlus 推送微信汇总。
+- 自动化：GitHub Actions 盘中每 15 分钟刷新页面数据；每天 3 次（默认 10:15 / 13:15 / 15:45 HKT）通过 PushPlus 推送微信汇总，每次附带全市场成交量 Top30 分析。
 
 > 本工程嵌入在 `k-macao/008` 仓库中，页面地址为
 > https://k-macao.github.io/008/ 。根目录 `.github/workflows/hk-watch.yml` 负责定时刷新和 Pages 发布。
@@ -36,6 +36,7 @@ hk-watch-alphalab/
 │   │   └── settings.yaml       # 数据源优先级、健康阈值、推送时段
 │   ├── collectors/hk_feed.py   # 同花顺 → 新浪 → 腾讯/Yahoo 多源回退
 │   ├── collectors/alphapilot.py # 可选 AlphaPilot 日线 MCP 客户端
+│   ├── collectors/hk_market.py # 东方财富港股成交量排行（推送时抓取）
 │   ├── core/
 │   │   ├── session_tagger.py   # HKT 交易时段
 │   │   ├── indicator_engine.py # 严格因果的流式指标
@@ -99,6 +100,7 @@ python -m pytest -q                         # 离线测试
 - 计划任务：`*/15 1-8 * * 1-5` UTC = 港股交易时段每 15 分钟一次（HKT 09:00–16:45）。
 - 每天 3 次微信推送：`settings.yaml` 的 `push.slot_times_hkt: [10:15, 13:15, 15:45]`；
   每次触发窗口宽 `grace_minutes: 30`，按日期记录已发时段避免重复。GitHub 调度可能延迟，宽窗口可容忍。
+  每次推送包含目标盯盘摘要 + 港股成交量 Top30 分析；是否启用由 `top_volume.enabled` 控制。
 - 工作流动作：checkout → 安装依赖 → 跑离线测试 → `watcher.main --once` → 提交 `hk-watch-alphalab/docs`
   → 上传 Pages 产物 → `actions/deploy-pages`。
 - Secrets（仓库 Settings → Secrets and variables → Actions）：
@@ -112,8 +114,21 @@ python -m pytest -q                         # 离线测试
 
 ### 推送与页面数据
 
+- 推送时抓取东方财富港股榜单，默认样本为**港股股票 + ETF/REIT**（`universe: hk_stocks_etfs`），排除成交股数会被窝轮/牛熊证扭曲的品种。默认按成交量（股，`f5`）排序；`sort_by: turnover` 可切换为成交额。
+- Top30 分析包含每只股票的成交量、成交额、量比、换手率、主力净额、价格涨跌和“放量/缩量/量平 × 涨跌/主力流入流出”标签；同时输出涨跌家数、量比≥1.5 家数、主力净流入家数、成交额/量比/主力资金领头羊及行业分布。自选目标（如 `07709.HK`）进入 Top30 时会高亮并显示排名。
+- 配置：
+  ```yaml
+  top_volume:
+    enabled: true
+    top_n: 30
+    universe: "hk_stocks_etfs"   # hk_stocks / hk_etfs / hk_stocks_etfs
+    sort_by: "volume"            # volume / turnover
+    timeout_seconds: 15
+  ```
+- 任一子市场榜单抓取失败时，仍会发送可用的部分榜单并标注“部分数据源失败”；全部失败时保留原有盯盘摘要并附上失败说明，不会因为榜单故障阻断推送。`force_summary` 手动推送同样附带 Top30。
 - 页面 JSON：`docs/data/latest.json`（当前价格、指标、健康状态、规则、今日告警、推送计划）；
   `docs/data/state.json` 是跨周期幂等状态（推送时段记录、健康守卫状态），由工作流提交以跨 runner 保持。
+- 推送周期发生时，`latest.json` 还会附带当次的 `top_volume` 快照，便于核对推送时使用的榜单数据。
 - 页面风格：DOS/CRT 复古终端；使用本地 CSS/JS，无外部 CDN；红涨绿跌（港股习惯）；扫描线、等宽字体、ASCII banner、闪烁光标。
 
 ## 5. AlphaLab 离线规则挖掘
@@ -197,7 +212,7 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 
 ## 6. 测试覆盖
 
-`python -m pytest -q`（82 项）覆盖：
+`python -m pytest -q`（88 项）覆盖：
 - 时段边界、周末/节假日/时区转换、竞价隔离；
 - 指标因果性：追加未来 bars、篡改未来价格、基准未来数据不能改变早期快照；
 - 竞价 bar 不污染 VWAP/ATR/量比；
@@ -206,12 +221,14 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 - 健康守卫延迟、心跳、跳价、恢复、状态持久化；
 - 主流程写出页面 JSON/状态、规则触发、每日三次推送窗口与暂停时推送内容抑制；
 - 导出脚本与 AlphaLab workspace 准备；
-- AlphaPilot 代码映射、MCP 响应解析、过期 refresh token 刷新、AlphaPilot/Yahoo 日线对齐与日线数据集合并。
+- AlphaPilot 代码映射、MCP 响应解析、过期 refresh token 刷新、AlphaPilot/Yahoo 日线对齐与日线数据集合并；
+- 港股成交量排行合并排序、部分数据源失败降级、量价/资金标签与推送消息中的 Top30 渲染。
 
 ## 7. 重要限制与安全说明
 
 - **无交易能力**：不包含也不应添加任何券商、下单、撤单、资金交易接口；仅用于盯盘提醒。
 - 免费数据可能有延迟、缺口或成交量/成交额口径差异；看板 `fetch_errors` 与 `FEED` 状态会暴露回退和异常。
+- 港股成交量 Top30 来自东方财富公开榜单，盘中数据可能延迟；默认包含股票与 ETF/REIT、排除窝轮/牛熊证，且是按成交股数排序。它仅用于盘面活跃度参考，不构成投资建议。
 - AlphaPilot 日线是独立补充：仅覆盖港股日线、没有 KRX 000660，不能替代 5 分钟实时盯盘；其基准由 Yahoo 日线补齐。
 - GitHub Actions 的 cron 只能精确到约 5 分钟且可能排队延迟；盘中每 15 分钟刷新，不是交易所级 tick 实时推送。
 - 交易所公众假期未内置日历；假期会出现无新 bar/行情滞后，健康守卫会标记异常而非伪造数据。

@@ -15,6 +15,7 @@ from watcher.main import (
     run_cycle,
 )
 from watcher.models import Bar, Quote
+from watcher.outputs.notifier import NotificationBatch, NotificationResult
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = "07709.HK"
@@ -198,3 +199,95 @@ def test_summary_message_and_paused_suppression(tmp_path):
     assert "FEED PAUSED" in paused_message.title
     assert "业务规则告警暂停推送" in paused_message.text
     assert "SHOULD_NOT_APPEAR" not in paused_message.text
+
+
+def _top_volume_fixture():
+    return {
+        "as_of": NOW.isoformat(),
+        "source": "eastmoney",
+        "universe": "hk_stocks_etfs",
+        "universe_label": "港股股票+ETF/REIT",
+        "sort_by": "volume",
+        "sort_label": "成交量",
+        "count": 1,
+        "partial": False,
+        "errors": [],
+        "rows": [
+            {
+                "rank": 1,
+                "code": TARGET,
+                "name": "南方两倍做多海力士",
+                "kind": "ETF/REIT",
+                "industry": None,
+                "price": 106.0,
+                "change_pct": 6.0,
+                "volume": 100.0,
+                "turnover": 10000.0,
+                "amplitude_pct": 2.0,
+                "turnover_rate": None,
+                "pe": None,
+                "volume_ratio": 1.8,
+                "market_cap": None,
+                "main_inflow": 1234.0,
+                "main_inflow_pct": 1.0,
+                "signal": "放量涨·主力流入",
+            }
+        ],
+        "summary": {
+            "count": 1,
+            "total_volume": 100.0,
+            "total_turnover": 10000.0,
+            "advancers": 1,
+            "decliners": 0,
+            "unchanged": 0,
+            "high_volume_ratio": 1,
+            "main_inflow_positive": 1,
+            "top_turnover": None,
+            "top_volume_ratio": None,
+            "top_inflow": None,
+            "top_industries": [],
+        },
+    }
+
+
+def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
+    import watcher.main as main_module
+
+    captured: dict = {}
+
+    def fake_fetch(**kwargs):
+        captured.update(kwargs)
+        return _top_volume_fixture()
+
+    sent = []
+
+    class FakeNotifier:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def notify(self, message):
+            sent.append(message)
+            return NotificationBatch([NotificationResult("pushplus", True, "ok")])
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(main_module, "fetch_hk_top_volume", fake_fetch)
+    monkeypatch.setattr(main_module, "Notifier", FakeNotifier)
+    payload = run_cycle(
+        ROOT / "watcher" / "config",
+        docs_dir=tmp_path / "docs",
+        state_file=tmp_path / "state.json",
+        now=NOW,
+        feed=build_fake_feed(),
+        force_push=True,
+    )
+    assert captured["limit"] == 30
+    assert captured["universe"] == "hk_stocks_etfs"
+    assert captured["sort_by"] == "volume"
+    assert captured["now"] == NOW
+    assert payload["top_volume"]["rows"][0]["code"] == TARGET
+    assert len(sent) == 1
+    assert "成交量 TOP30" in sent[0].text
+    assert "自选股" in sent[0].text
+    assert "成交量Top30" in sent[0].title

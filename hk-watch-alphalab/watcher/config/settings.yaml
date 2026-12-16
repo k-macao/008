@@ -57,6 +57,14 @@ push:
   slot_times_hkt: ["10:15", "13:15", "15:45"]
   grace_minutes: 30
 
+# 每次定时微信推送附带的全市场成交量排行
+top_volume:
+  enabled: true
+  top_n: 30
+  universe: "hk_stocks_etfs"   # hk_stocks / hk_etfs / hk_stocks_etfs
+  sort_by: "volume"            # volume / turnover
+  timeout_seconds: 15
+
 # 分级通知：优先级越高的通道收越少的消息
 notifications:
   pushplus:
