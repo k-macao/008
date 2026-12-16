@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-16T20:10:19.030927+08:00",
-  "now_hkt": "2026-12-16T20:10:19.030927+08:00",
+  "generated_at": "2026-12-16T20:45:43.170321+08:00",
+  "now_hkt": "2026-12-16T20:45:43.170321+08:00",
   "session": "CLOSED",
   "session_label": "休市",
   "market_open": false,
@@ -64,7 +64,7 @@
     "stale": false,
     "no_heartbeat": false,
     "jump": false,
-    "delay_seconds": 14509.030927,
+    "delay_seconds": 16633.170321,
     "heartbeat_age_seconds": 0.0,
     "reason": "非交易时段，不判定行情延迟",
     "source": "sina",
@@ -77,7 +77,7 @@
         "stale": false,
         "no_heartbeat": false,
         "jump": false,
-        "delay_seconds": 14509.030927,
+        "delay_seconds": 16633.170321,
         "heartbeat_age_seconds": 0.0,
         "reason": "非交易时段，不判定行情延迟",
         "source": "sina"
@@ -116,8 +116,8 @@
         "low": 13.800000190734863,
         "volume": 1252300.0,
         "turnover": 17306785.61782837,
-        "day_vwap": 13.489846589381774,
-        "vwap_deviation_pct": 2.447419273858298,
+        "day_vwap": 13.489851792482956,
+        "vwap_deviation_pct": 2.4473797593924207,
         "atr14": 0.04214286804199219,
         "atr_norm_move": 0.4745643810816927,
         "ret_1m_pct": 0.14492394067344705,
@@ -126,11 +126,11 @@
         "ret_30m_pct": 0.21754701272065358,
         "session_ret_pct": 10.031841027963683,
         "volume_5m": 1252300.0,
-        "baseline_volume_5m": 1264269.2,
-        "volume_ratio_5m": 0.9905327124950921,
+        "baseline_volume_5m": 1264189.2,
+        "volume_ratio_5m": 0.990595395056373,
         "volume_20m": 3878402.0,
-        "baseline_volume_20m": 4277210.0,
-        "volume_ratio_20m": 0.9067597803240898,
+        "baseline_volume_20m": 4277350.0,
+        "volume_ratio_20m": 0.9067301015815867,
         "benchmark_close": 1176000.0,
         "benchmark_15m_ret_pct": 0.0,
         "benchmark_5m_ret_pct": 0.0,
@@ -638,8 +638,8 @@
     ],
     "sent_today": [],
     "next_slot": "12-17 10:15",
-    "last_summary_at": "2026-12-16T18:33:45.726202+08:00",
-    "last_result": "pushplus:OK(accepted data=55c7f6fc2fa34424a2d0ba900fa3c9be)"
+    "last_summary_at": "2026-12-16T20:45:43.170321+08:00",
+    "last_result": "pushplus:OK(accepted data=01717c72b4b344f5b285e25b21d479e4)"
   },
   "fetch_errors": [
     {
@@ -669,5 +669,35 @@
   ],
   "page_title": "HK-WATCH // ALPHALAB",
   "page_url": "https://k-macao.github.io/008/",
-  "disclaimer": "仅作盯盘提醒，不构成投资建议；本系统严格只读，无下单/撤单/资金接口。"
+  "disclaimer": "仅作盯盘提醒，不构成投资建议；本系统严格只读，无下单/撤单/资金接口。",
+  "top_volume": {
+    "as_of": "2026-12-16T20:45:43.170321+08:00",
+    "source": "eastmoney",
+    "universe": "hk_stocks_etfs",
+    "universe_label": "港股股票+ETF/REIT",
+    "sort_by": "volume",
+    "sort_label": "成交量",
+    "count": 0,
+    "partial": true,
+    "errors": [
+      "could not fetch any Hong Kong market rows: Eastmoney list request failed for m:116+t:3: Server error '502 Bad Gateway' for url 'https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=50&po=1&np=1&fltt=2&invt=2&fid=f5&fs=m%3A116%2Bt%3A3&fields=f2%2Cf3%2Cf4%2Cf5%2Cf6%2Cf7%2Cf8%2Cf9%2Cf10%2Cf12%2Cf13%2Cf"
+    ],
+    "rows": [],
+    "summary": {}
+  },
+  "ah_top_volume": {
+    "as_of": "2026-12-16T20:45:43.170321+08:00",
+    "source": "eastmoney_ah",
+    "universe": "ah",
+    "universe_label": "A+H 两地上市",
+    "sort_by": "h_volume",
+    "sort_label": "H股成交量",
+    "count": 0,
+    "partial": true,
+    "errors": [
+      "Eastmoney AH list request failed: Server error '502 Bad Gateway' for url 'https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=20&po=1&np=1&fltt=2&invt=2&fid=f5&fs=b%3ADLMK0101&fields=f193%2Cf191%2Cf12%2Cf2%2Cf3%2Cf5%2Cf6%2Cf8%2Cf10%2Cf62%2Cf184%2Cf186%2Cf187'\nFor more information check: https://dev"
+    ],
+    "rows": [],
+    "summary": {}
+  }
 }
