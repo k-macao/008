@@ -1,84 +1,251 @@
-"""Alert fan-out: local JSONL audit plus optional webhook, PushPlus and Telegram."""
+"""Priority-routed read-only notifications (PushPlus / Webhook / Telegram).
+
+All credentials come from environment variables.  Nothing here can place a
+trade or touch a brokerage account.
+"""
+
 from __future__ import annotations
 
-import json
 import os
-from datetime import datetime
-from pathlib import Path
+from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 
-SEVERITY_RANK = {"low": 10, "medium": 20, "high": 30, "critical": 40}
+from watcher.config_loader import Settings
+
+PRIORITY_ORDER = {"LOW": 0, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}
+PUSHPLUS_URL = "https://www.pushplus.plus/send"
+
+
+class NotificationError(RuntimeError):
+    pass
+
+
+@dataclass
+class NotificationResult:
+    channel: str
+    ok: bool
+    detail: str = ""
+
+
+@dataclass
+class NotificationMessage:
+    title: str
+    html: str
+    text: str
+    priority: str = "LOW"
+
+
+@dataclass
+class NotificationBatch:
+    results: list[NotificationResult] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return all(r.ok for r in self.results) if self.results else False
+
+    @property
+    def any_ok(self) -> bool:
+        return any(r.ok for r in self.results)
+
+    def by_channel(self, channel: str) -> NotificationResult | None:
+        for result in self.results:
+            if result.channel == channel:
+                return result
+        return None
+
+
+def _env_first(names: list[str] | tuple[str, ...] | None) -> str:
+    for name in names or []:
+        value = os.environ.get(str(name), "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _priority_value(name: str) -> int:
+    return PRIORITY_ORDER.get(str(name).upper(), 0)
 
 
 class Notifier:
-    def __init__(self, audit_path: str | Path = "data/alerts.jsonl", min_severity: str = "low", timeout: float = 5.0):
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.settings = settings
+        self._transport = transport
+        self._client: httpx.Client | None = None
+
+    def _get_client(self) -> httpx.Client:
+        if self._client is None:
+            kwargs: dict[str, Any] = {"follow_redirects": True}
+            if self._transport is not None:
+                kwargs["transport"] = self._transport
+            self._client = httpx.Client(**kwargs)
+        return self._client
+
+    def close(self) -> None:
+        if self._client is not None:
+            self._client.close()
+            self._client = None
+
+    # -------------------------------------------------------------- channels
+    @staticmethod
+    def send_pushplus(
+        token: str,
+        title: str,
+        content: str,
+        *,
+        template: str = "html",
+        client: httpx.Client | None = None,
+        timeout: float = 20.0,
+    ) -> str:
+        if not token:
+            raise NotificationError("pushplus: token is empty")
+        own_client = client is None
+        http_client = client or httpx.Client(follow_redirects=True)
         try:
-            from dotenv import load_dotenv
-            load_dotenv()
-        except ImportError:
-            pass
-        self.audit_path = Path(audit_path)
-        self.min_severity = os.getenv("WATCHER_MIN_SEVERITY", min_severity).lower()
-        self.timeout = timeout
-        self.webhook_url = os.getenv("WATCHER_WEBHOOK_URL", "").strip()
-        self.pushplus_token = os.getenv("pushplus_token", os.getenv("PUSHPLUS_TOKEN", "")).strip()
-        self.telegram_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-        self.telegram_chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+            resp = http_client.post(
+                PUSHPLUS_URL,
+                json={
+                    "token": token,
+                    "title": title,
+                    "content": content,
+                    "template": template,
+                    "channel": "wechat",
+                },
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise NotificationError(f"pushplus request failed: {exc}") from exc
+        finally:
+            if own_client:
+                http_client.close()
+        code = int(data.get("code", -1))
+        if code != 200:
+            raise NotificationError(
+                f"pushplus rejected code={code} msg={str(data.get('msg', ''))[:200]}"
+            )
+        return f"accepted data={str(data.get('data', ''))[:40]}"
 
-    def _allowed(self, severity: str) -> bool:
-        return SEVERITY_RANK.get(severity, 0) >= SEVERITY_RANK.get(self.min_severity, 10)
+    @staticmethod
+    def send_webhook(
+        url: str,
+        message: NotificationMessage,
+        *,
+        client: httpx.Client | None = None,
+        timeout: float = 10.0,
+    ) -> str:
+        if not url:
+            raise NotificationError("webhook: url is empty")
+        own_client = client is None
+        http_client = client or httpx.Client(follow_redirects=True)
+        try:
+            resp = http_client.post(
+                url,
+                json={
+                    "source": "hk-watch-alphalab",
+                    "title": message.title,
+                    "text": message.text,
+                    "html": message.html,
+                    "priority": message.priority,
+                },
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            return f"HTTP {resp.status_code}"
+        except httpx.HTTPStatusError as exc:
+            raise NotificationError(
+                f"webhook HTTP {exc.response.status_code}"
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise NotificationError(
+                f"webhook request failed: {type(exc).__name__}"
+            ) from exc
+        finally:
+            if own_client:
+                http_client.close()
 
-    def notify(self, alert: dict) -> list[str]:
-        if not self._allowed(str(alert.get("severity", "low"))):
-            return []
-        self.audit_path.parent.mkdir(parents=True, exist_ok=True)
-        with self.audit_path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(alert, ensure_ascii=False, default=str) + "\n")
-        message = (
-            f"[{str(alert.get('severity', 'low')).upper()}] {alert.get('symbol')} · "
-            f"{alert.get('rule_id')} · {alert.get('session_tag')} · {alert.get('timestamp')}\n"
-            f"{alert.get('description', '')}\n指标: {json.dumps(alert.get('indicators', {}), ensure_ascii=False, default=str)}"
-        )
-        delivered = ["local_audit"]
-        if self.webhook_url:
-            try:
-                response = httpx.post(self.webhook_url, json=alert, timeout=self.timeout)
-                response.raise_for_status()
-                delivered.append("webhook")
-            except httpx.HTTPError:
-                pass
-        if self.pushplus_token:
-            try:
-                response = httpx.post(
-                    "https://www.pushplus.plus/send",
-                    json={"token": self.pushplus_token, "title": f"盯盘告警 {alert.get('symbol')}", "content": message, "template": "txt"},
-                    timeout=self.timeout,
-                )
-                response.raise_for_status()
-                if response.json().get("code") == 200:
-                    delivered.append("pushplus")
-            except (httpx.HTTPError, ValueError):
-                pass
-        if self.telegram_token and self.telegram_chat_id:
-            try:
-                response = httpx.post(
-                    f"https://api.telegram.org/bot{self.telegram_token}/sendMessage",
-                    json={"chat_id": self.telegram_chat_id, "text": message},
-                    timeout=self.timeout,
-                )
-                response.raise_for_status()
-                delivered.append("telegram")
-            except httpx.HTTPError:
-                pass
-        return delivered
+    @staticmethod
+    def send_telegram(
+        bot_token: str,
+        chat_id: str,
+        text: str,
+        *,
+        client: httpx.Client | None = None,
+        timeout: float = 15.0,
+    ) -> str:
+        if not bot_token or not chat_id:
+            raise NotificationError("telegram: bot token or chat id is empty")
+        own_client = client is None
+        http_client = client or httpx.Client(follow_redirects=True)
+        try:
+            resp = http_client.post(
+                f"https://api.telegram.org/bot{bot_token}/sendMessage",
+                json={"chat_id": chat_id, "text": text[:4096]},
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            return f"HTTP {resp.status_code}"
+        except httpx.HTTPStatusError as exc:
+            raise NotificationError(
+                f"telegram HTTP {exc.response.status_code}"
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise NotificationError(
+                f"telegram request failed: {type(exc).__name__}"
+            ) from exc
+        finally:
+            if own_client:
+                http_client.close()
 
-    def notify_health(self, finding) -> list[str]:
-        now = datetime.now().astimezone().isoformat()
-        payload = {
-            "rule_id": f"health:{finding.code}", "symbol": finding.symbol,
-            "severity": finding.severity, "timestamp": now,
-            "session_tag": "HEALTH", "description": finding.message,
-            "indicators": {"health_code": finding.code},
-        }
-        return self.notify(payload)
+    # ---------------------------------------------------------------- routing
+    def notify(self, message: NotificationMessage) -> NotificationBatch:
+        batch = NotificationBatch()
+        priority = _priority_value(message.priority)
+        for channel, raw_cfg in self.settings.notifications.items():
+            cfg = dict(raw_cfg or {})
+            if not cfg.get("enabled", False):
+                continue
+            if priority < _priority_value(cfg.get("min_priority", "LOW")):
+                continue
+            try:
+                if channel == "pushplus":
+                    token = _env_first(cfg.get("token_env", ["PUSHPLUS_TOKEN"]))
+                    detail = self.send_pushplus(
+                        token,
+                        message.title,
+                        message.html if str(cfg.get("template", "html")) == "html" else message.text,
+                        template=str(cfg.get("template", "html")),
+                        client=self._get_client(),
+                        timeout=float(cfg.get("timeout_seconds", 20)),
+                    )
+                elif channel == "webhook":
+                    url = _env_first(cfg.get("url_env", ["WATCH_WEBHOOK_URL"]))
+                    detail = self.send_webhook(
+                        url,
+                        message,
+                        client=self._get_client(),
+                        timeout=float(cfg.get("timeout_seconds", 10)),
+                    )
+                elif channel == "telegram":
+                    bot = _env_first(cfg.get("bot_token_env", ["TELEGRAM_BOT_TOKEN"]))
+                    chat = _env_first(cfg.get("chat_id_env", ["TELEGRAM_CHAT_ID"]))
+                    detail = self.send_telegram(
+                        bot,
+                        chat,
+                        message.text,
+                        client=self._get_client(),
+                        timeout=float(cfg.get("timeout_seconds", 15)),
+                    )
+                else:
+                    raise NotificationError(f"unknown channel {channel!r}")
+                batch.results.append(NotificationResult(channel, True, detail))
+            except Exception as exc:  # noqa: BLE001 - report all channel failures
+                batch.results.append(NotificationResult(channel, False, str(exc)))
+        return batch

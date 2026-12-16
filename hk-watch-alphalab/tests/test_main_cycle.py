@@ -1,0 +1,200 @@
+import copy
+import json
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from watcher.collectors.hk_feed import ProviderError
+from watcher.config_loader import load_config
+from watcher.core.session_tagger import HKT
+from watcher.main import (
+    _build_summary_message,
+    _due_slot,
+    _next_slot,
+    run_cycle,
+)
+from watcher.models import Bar, Quote
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGET = "07709.HK"
+BENCH = "KRX:000660"
+NOW = datetime(2025, 1, 9, 11, 0, tzinfo=HKT)
+
+
+class FakeFeed:
+    def __init__(self, quotes, bars):
+        self.quotes = quotes
+        self.bars = bars
+        self.last_errors = {}
+
+    def get_quote(self, instrument):
+        quote = self.quotes.get(instrument.code)
+        if quote is None:
+            raise ProviderError(f"no fake quote for {instrument.code}")
+        return quote
+
+    def get_bars(self, instrument, interval=None, start=None, end=None, range_hint=None):
+        return self.bars.get(instrument.code, [])
+
+    def close(self):
+        pass
+
+
+def _bar(symbol: str, timestamp: datetime, close: float, *, open_: float, high: float, low: float, volume: float) -> Bar:
+    return Bar(
+        symbol=symbol,
+        timestamp=timestamp,
+        open=open_,
+        high=high,
+        low=low,
+        close=close,
+        volume=volume,
+        turnover=close * volume,
+        source="fake",
+    )
+
+
+def build_synthetic_bars():
+    bars = {TARGET: [], BENCH: []}
+    days = [6, 7, 8, 9]
+    for day in days:
+        current_day = day == 9
+        for i in range(19):
+            timestamp = datetime(2025, 1, day, 9, 30, tzinfo=HKT) + timedelta(minutes=5 * i)
+            if not current_day:
+                bars[TARGET].append(_bar(TARGET, timestamp, 100.0, open_=100.0, high=100.2, low=99.8, volume=100.0))
+            elif i < 14:
+                bars[TARGET].append(_bar(TARGET, timestamp, 100.0, open_=100.0, high=100.2, low=99.8, volume=100.0))
+            elif i == 14:
+                bars[TARGET].append(_bar(TARGET, timestamp, 106.0, open_=100.0, high=107.0, low=100.0, volume=1000.0))
+            else:
+                bars[TARGET].append(_bar(TARGET, timestamp, 106.0, open_=106.0, high=107.0, low=105.0, volume=1000.0))
+            bars[BENCH].append(_bar(BENCH, timestamp, 1000.0, open_=1000.0, high=1001.0, low=999.0, volume=500.0))
+    return bars
+
+
+def build_fake_feed():
+    bars = build_synthetic_bars()
+    quotes = {
+        TARGET: Quote(
+            symbol=TARGET,
+            price=106.0,
+            timestamp=NOW,
+            source="fake",
+            open=100.0,
+            high=107.0,
+            low=99.8,
+            prev_close=100.0,
+            volume=7600.0,
+            turnover=660000.0,
+            change=6.0,
+            change_pct=6.0,
+            currency="HKD",
+        ),
+        BENCH: Quote(
+            symbol=BENCH,
+            price=1000.0,
+            timestamp=NOW,
+            source="fake",
+            open=1000.0,
+            high=1001.0,
+            low=999.0,
+            prev_close=1000.0,
+            volume=100000.0,
+            turnover=100000000.0,
+            change=0.0,
+            change_pct=0.0,
+            currency="KRW",
+        ),
+    }
+    return FakeFeed(quotes, bars)
+
+
+def test_due_slot_windows_and_dedup():
+    assert _due_slot(datetime(2025, 1, 9, 10, 20, tzinfo=HKT), ["10:15", "13:15", "15:45"], 30, []) == "10:15"
+    assert _due_slot(datetime(2025, 1, 9, 10, 20, tzinfo=HKT), ["10:15", "13:15", "15:45"], 30, ["10:15"]) is None
+    assert _due_slot(datetime(2025, 1, 9, 10, 45, tzinfo=HKT), ["10:15", "13:15", "15:45"], 30, []) is None
+    assert _due_slot(datetime(2025, 1, 9, 13, 30, tzinfo=HKT), ["10:15", "13:15", "15:45"], 30, []) == "13:15"
+    assert _due_slot(datetime(2025, 1, 9, 9, 0, tzinfo=HKT), ["10:15", "13:15", "15:45"], 30, []) is None
+
+
+def test_next_slot_respects_weekends():
+    assert _next_slot(datetime(2025, 1, 9, 10, 0, tzinfo=HKT), ["10:15", "13:15", "15:45"]) == "10:15"
+    assert _next_slot(datetime(2025, 1, 9, 10, 20, tzinfo=HKT), ["10:15", "13:15", "15:45"]) == "13:15"
+    assert _next_slot(datetime(2025, 1, 10, 16, 0, tzinfo=HKT), ["10:15", "13:15", "15:45"]) == "01-13 10:15"
+
+
+def test_run_cycle_writes_dashboard_and_state(tmp_path):
+    feed = build_fake_feed()
+    docs = tmp_path / "docs"
+    state_file = tmp_path / "state.json"
+    payload = run_cycle(
+        ROOT / "watcher" / "config",
+        docs_dir=docs,
+        state_file=state_file,
+        now=NOW,
+        feed=feed,
+        no_push=True,
+    )
+    assert payload["session"] == "CONTINUOUS_AM"
+    assert payload["health"]["healthy"] is True
+    assert payload["health"]["paused"] is False
+    assert payload["health"]["source"] == "fake"
+    assert len(payload["symbols"]) == 1
+    symbol = payload["symbols"][0]
+    assert symbol["code"] == TARGET
+    assert symbol["quote"]["source"] == "fake"
+    assert symbol["metrics"]["close"] == pytest.approx(106.0)
+    assert symbol["metrics"]["atr14"] is not None
+    assert symbol["sparkline"]
+    assert payload["rules"]
+    assert any(alert["rule_id"] == "vol_breakout_vwap" for alert in payload["alerts"])
+    assert all(alert["kind"] in {"RULE", "SYSTEM_HEALTH"} for alert in payload["alerts"])
+
+    assert (docs / "index.html").is_file()
+    assert (docs / "assets" / "style.css").is_file()
+    assert (docs / "assets" / "app.js").is_file()
+    latest = json.loads((docs / "data" / "latest.json").read_text(encoding="utf-8"))
+    assert latest["symbols"][0]["code"] == TARGET
+    state = json.loads(state_file.read_text(encoding="utf-8"))
+    assert state["last_cycle_at"] == NOW.isoformat()
+    assert state["health"]["paused_by_symbol"][TARGET] is False
+    assert state["health_guards"][TARGET]["last_price"] == pytest.approx(106.0)
+
+
+def test_summary_message_and_paused_suppression(tmp_path):
+    payload = run_cycle(
+        ROOT / "watcher" / "config",
+        docs_dir=tmp_path / "docs",
+        state_file=tmp_path / "state.json",
+        now=NOW,
+        feed=build_fake_feed(),
+        no_push=True,
+    )
+    settings = load_config(ROOT / "watcher" / "config")[1]
+    message = _build_summary_message(payload, settings)
+    assert "HK-WATCH" in message.title
+    assert TARGET in message.html
+    assert "TODAY ALERTS" in message.text
+    assert "打开 DOS 看板" in message.html
+
+    paused = copy.deepcopy(payload)
+    paused["health"]["paused"] = True
+    paused["health"]["healthy"] = False
+    paused["alerts"].insert(
+        0,
+        {
+            "kind": "RULE",
+            "rule_id": "should_not_appear",
+            "rule_name": "hidden",
+            "symbol": TARGET,
+            "priority": "HIGH",
+            "timestamp": NOW.isoformat(),
+            "message": "SHOULD_NOT_APPEAR",
+        },
+    )
+    paused_message = _build_summary_message(paused, settings)
+    assert "FEED PAUSED" in paused_message.title
+    assert "业务规则告警暂停推送" in paused_message.text
+    assert "SHOULD_NOT_APPEAR" not in paused_message.text

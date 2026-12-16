@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "push": {
+    "sent": {},
+    "last_summary_at": "2026-12-15T23:41:16.241856+08:00",
+    "last_result": "pushplus:OK(accepted data=e4ca76e28be849c79d71c8e6bcc603c2)"
+  },
+  "health": {
+    "paused_by_symbol": {
+      "07709.HK": false
+    }
+  },
+  "health_guards": {
+    "07709.HK": {
+      "last_data_ts": "2026-12-15T16:08:55+08:00",
+      "last_observation_wall": "2026-12-15T23:54:38.826284+08:00",
+      "last_price": 13.43,
+      "last_price_ts": "2026-12-15T23:54:38.826284+08:00",
+      "was_paused": false,
+      "source": "sina"
+    }
+  },
+  "last_cycle_at": "2026-12-15T23:54:38.826284+08:00"
+}

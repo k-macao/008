@@ -1,1 +1,1 @@
-"""Notification and dashboard outputs."""
+"""Outputs: notifier and static dashboard."""

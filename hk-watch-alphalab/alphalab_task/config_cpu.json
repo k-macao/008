@@ -1,0 +1,28 @@
+{
+  "data_path": "../data/processed/hk_watch_dataset.parquet",
+  "description": "Hong Kong cash-market 5-minute bars for 07709.HK (CSOP SK Hynix Daily 2x Leveraged Product) with KRX:000660 benchmark-linked causal features. Read objective.md and domain_knowledge.md in the workspace. This is a read-only watch/alert rule-mining task; there is no order execution module.",
+  "target": "Mine interpretable, low-false-positive, out-of-sample robust alert rules. Primary metric: mean precision over K=15/30/60 minutes (MFE>1.5% and net>0). Hard constraints: 1-4 triggers per symbol-day on validation, continuous-session triggers only, no lookahead, mandatory cooldown/reset simulation. Use test only for final reporting. Write the final watch-compatible best_rules.yaml at the workspace root.",
+  "provider": "openai",
+  "model": "gpt-5.2",
+  "reasoning_effort": "medium",
+  "domain": "time_series",
+  "pipeline": {
+    "phases": ["phase1", "phase2", "phase3"],
+    "max_fix_iterations": 3,
+    "phase3": {
+      "executor": "local",
+      "max_experiments": 15,
+      "strategist_interval": 300,
+      "worker_count": 1,
+      "report_interval": 5,
+      "gpu_ids": [],
+      "max_per_gpu": 1,
+      "cpu_enabled": true,
+      "cpu_max_parallel": 4,
+      "cpu_time_limit_seconds": 1800,
+      "time_limit_seconds": 1800,
+      "convergence_threshold": 10,
+      "python_executable": ""
+    }
+  }
+}

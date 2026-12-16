@@ -24,7 +24,7 @@ jobs:
       pushplus_token: ${{ secrets.pushplus_token }}
       j10_token: ${{ secrets.j10_token }}
       deepseek_token: ${{ secrets.deepseek_token }}
-      ths_token: ${{ secrets.ths_token }}
+      ths_token: ${{ secrets.REFRESH_TOKEN || secrets.ths_token }}
       PUSHPLUS_SEND: ${{ inputs.send_pushplus && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4

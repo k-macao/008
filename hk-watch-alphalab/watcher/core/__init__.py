@@ -1,1 +1,1 @@
-"""Pure, deterministic watcher core."""
+"""Core deterministic watcher logic."""

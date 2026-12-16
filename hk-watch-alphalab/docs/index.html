@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#02030a">
+  <title>HK-WATCH // ALPHALAB</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="crt">
+  <div class="scanlines" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand">HK-WATCH<span class="brand-sep">::</span>ALPHALAB</div>
+    <div class="clock" id="clock">--:--:-- HKT</div>
+  </header>
+
+  <pre class="banner" aria-hidden="true">
+╔══════════════════════════════════════════════════════════════════════════════╗
+║  HONG KONG CASH WATCH  //  READ-ONLY TERMINAL  //  NO ORDER MODULE           ║
+╚══════════════════════════════════════════════════════════════════════════════╝</pre>
+
+  <div class="system-line">
+    <span id="session-badge" class="badge">SESSION: --</span>
+    <span id="health-badge" class="badge">FEED: --</span>
+    <span id="updated" class="dim">LAST SYNC: --</span>
+    <span id="source-line" class="dim">SOURCE: --</span>
+  </div>
+
+  <main id="app">
+    <div class="fatal" id="fatal">LOADING data/latest.json ...</div>
+  </main>
+
+  <footer class="footer">
+    <span>READ-ONLY MONITOR · 红涨绿跌 · 无下单/撤单/资金接口 · 仅作盯盘提醒，不构成投资建议</span>
+    <span id="footer-version" class="dim"></span>
+  </footer>
+  <div class="blink-cursor" aria-hidden="true">█</div>
+</div>
+<noscript><div class="noscript">THIS TERMINAL NEEDS JAVASCRIPT. 请启用 JavaScript 查看盯盘看板。</div></noscript>
+<script src="assets/app.js"></script>
+</body>
+</html>

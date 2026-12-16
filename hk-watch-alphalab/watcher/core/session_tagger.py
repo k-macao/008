@@ -1,68 +1,135 @@
-"""HK trading-session classifier. All comparisons use Hong Kong local time."""
+"""Hong Kong trading-session tagging.
+
+The schedule follows the contract used by the watcher (all times HKT):
+
+* PRE_OPEN_CAS   09:00:00 - 09:30:00  (pre-opening / CAS)
+* CONTINUOUS_AM  09:30:00 - 12:00:00
+* LUNCH_BREAK    12:00:00 - 13:00:00
+* CONTINUOUS_PM  13:00:00 - 16:00:00
+* CLOSING_UCM    16:00:00 - 16:10:00  (closing auction)
+* CLOSED         16:10:00 - next 09:00:00 and weekends / configured holidays
+
+Boundaries are left-closed and right-open: 09:30 belongs to CONTINUOUS_AM,
+12:00 to LUNCH_BREAK, 16:00 to CLOSING_UCM and 16:10 to CLOSED.
+"""
+
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable
 from datetime import date, datetime, time
+from enum import Enum
+from typing import Any, TypeVar
 from zoneinfo import ZoneInfo
 
-HK_TZ = ZoneInfo("Asia/Hong_Kong")
+HKT = ZoneInfo("Asia/Hong_Kong")
+
+T = TypeVar("T")
 
 
-@dataclass(frozen=True)
-class SessionInfo:
-    tag: str
-    trading_day: bool
-    local_timestamp: datetime
-    reason: str = ""
+class Session(str, Enum):
+    PRE_OPEN_CAS = "PRE_OPEN_CAS"
+    CONTINUOUS_AM = "CONTINUOUS_AM"
+    LUNCH_BREAK = "LUNCH_BREAK"
+    CONTINUOUS_PM = "CONTINUOUS_PM"
+    CLOSING_UCM = "CLOSING_UCM"
+    CLOSED = "CLOSED"
 
 
-class SessionTagger:
-    """Classifies regular HK equity sessions, holidays, half-days and explicit VCM.
+SESSION_LABELS: dict[Session, str] = {
+    Session.PRE_OPEN_CAS: "开市前时段 CAS",
+    Session.CONTINUOUS_AM: "早盘连续交易",
+    Session.LUNCH_BREAK: "午休",
+    Session.CONTINUOUS_PM: "午盘连续交易",
+    Session.CLOSING_UCM: "收市竞价 UCM",
+    Session.CLOSED: "休市",
+}
 
-    Naive datetimes are interpreted as Hong Kong wall-clock time. VCM must be
-    explicitly supplied by a trusted exchange/provider status event; price jumps
-    must never be used as a proxy.
+CONTINUOUS_SESSIONS: frozenset[Session] = frozenset(
+    {Session.CONTINUOUS_AM, Session.CONTINUOUS_PM}
+)
+
+PRE_OPEN_START = time(9, 0)
+CONTINUOUS_AM_START = time(9, 30)
+LUNCH_START = time(12, 0)
+CONTINUOUS_PM_START = time(13, 0)
+CLOSING_START = time(16, 0)
+CLOSING_END = time(16, 10)
+
+
+def to_hkt(ts: datetime) -> datetime:
+    """Return an Asia/Hong_Kong aware datetime.
+
+    Naive datetimes are interpreted as Hong Kong local time (the watcher's
+    canonical timezone).
     """
 
-    def __init__(self, holidays: set[date] | None = None, half_days: set[date] | None = None, sessions: dict | None = None):
-        self.holidays = holidays or set()
-        self.half_days = half_days or set()
-        configured = sessions or {
-            "pre_open": ["09:00", "09:30"],
-            "continuous_am": ["09:30", "12:00"],
-            "lunch": ["12:00", "13:00"],
-            "continuous_pm": ["13:00", "16:00"],
-            "closing_auction": ["16:00", "16:10"],
-        }
-        aliases = {
-            "pre_open": "PRE_OPEN", "continuous_am": "CONTINUOUS_AM",
-            "lunch": "LUNCH", "continuous_pm": "CONTINUOUS_PM",
-            "closing_auction": "CAS",
-        }
-        self.session_windows = []
-        for key, tag in aliases.items():
-            if key in configured:
-                start, end = configured[key]
-                self.session_windows.append((time.fromisoformat(start), time.fromisoformat(end), tag))
+    if not isinstance(ts, datetime):
+        raise TypeError(f"expected datetime, got {type(ts).__name__}")
+    if ts.tzinfo is None:
+        return ts.replace(tzinfo=HKT)
+    return ts.astimezone(HKT)
 
-    @staticmethod
-    def to_hk(timestamp: datetime) -> datetime:
-        if timestamp.tzinfo is None:
-            return timestamp.replace(tzinfo=HK_TZ)
-        return timestamp.astimezone(HK_TZ)
 
-    def classify(self, timestamp: datetime, vcm_active: bool = False) -> SessionInfo:
-        local = self.to_hk(timestamp)
-        day = local.date()
-        if day.weekday() >= 5 or day in self.holidays:
-            return SessionInfo("CLOSED", False, local, "weekend_or_holiday")
-        t = local.time().replace(tzinfo=None)
-        if day in self.half_days and t >= time(12, 0):
-            return SessionInfo("CLOSED", True, local, "half_day_closed")
-        for start, end, tag in self.session_windows:
-            if start <= t < end:
-                if vcm_active and tag in {"CONTINUOUS_AM", "CONTINUOUS_PM"}:
-                    return SessionInfo("VCM", True, local, "explicit_market_status")
-                reason = "closing_auction" if tag == "CAS" else ""
-                return SessionInfo(tag, True, local, reason)
-        return SessionInfo("CLOSED", True, local, "outside_regular_session")
+def is_trading_day(ts: datetime | date, *, holidays: set[date] | None = None) -> bool:
+    d = ts.date() if isinstance(ts, datetime) else ts
+    if d.weekday() >= 5:
+        return False
+    if holidays and d in holidays:
+        return False
+    return True
+
+
+def session_for(
+    ts: datetime,
+    *,
+    weekends_closed: bool = True,
+    holidays: set[date] | None = None,
+) -> Session:
+    """Tag a timestamp with its Hong Kong session."""
+
+    local = to_hkt(ts)
+    if weekends_closed and not is_trading_day(local, holidays=holidays):
+        return Session.CLOSED
+
+    t = local.time()
+    if PRE_OPEN_START <= t < CONTINUOUS_AM_START:
+        return Session.PRE_OPEN_CAS
+    if CONTINUOUS_AM_START <= t < LUNCH_START:
+        return Session.CONTINUOUS_AM
+    if LUNCH_START <= t < CONTINUOUS_PM_START:
+        return Session.LUNCH_BREAK
+    if CONTINUOUS_PM_START <= t < CLOSING_START:
+        return Session.CONTINUOUS_PM
+    if CLOSING_START <= t < CLOSING_END:
+        return Session.CLOSING_UCM
+    return Session.CLOSED
+
+
+def session_label(session: Session | str) -> str:
+    try:
+        return SESSION_LABELS[Session(session)]
+    except ValueError:
+        return str(session)
+
+
+def is_continuous_session(session: Session | str) -> bool:
+    try:
+        return Session(session) in CONTINUOUS_SESSIONS
+    except ValueError:
+        return False
+
+
+def is_continuous(ts: datetime) -> bool:
+    return session_for(ts) in CONTINUOUS_SESSIONS
+
+
+def _ts_of(item: Any) -> datetime:
+    if isinstance(item, datetime):
+        return item
+    return item.timestamp if hasattr(item, "timestamp") else item
+
+
+def filter_continuous(bars: Iterable[T]) -> list[T]:
+    """Keep only items whose timestamp falls in CONTINUOUS_AM/PM."""
+
+    return [bar for bar in bars if is_continuous(_ts_of(bar))]

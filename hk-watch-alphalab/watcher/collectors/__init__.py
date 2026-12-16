@@ -1,1 +1,1 @@
-"""Market data feed adapters."""
+"""Market-data collectors (read-only)."""

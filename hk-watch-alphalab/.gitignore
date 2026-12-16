@@ -1,11 +1,26 @@
+# local secrets / environments
+.env
+.venv/
+venv/
+.pydeps/
 __pycache__/
 *.py[cod]
 .pytest_cache/
-.venv/
-.env
-.DS_Store
+*.egg-info/
+
+# raw/processed market data (regenerate with scripts/build_dataset.py)
 data/raw/*
-!data/raw/.gitkeep
 data/processed/*
+!data/raw/.gitkeep
 !data/processed/.gitkeep
-data/alerts.jsonl
+
+# external research checkout (sparse clone of morganstanley/MSML)
+external/
+
+# isolated AlphaLab workspaces and generated logs
+runs/*
+!runs/.gitkeep
+*.log
+
+# local temp artifacts
+.tmp*

@@ -1,35 +1,94 @@
-name: HK Watch AlphaLab tests
+name: HK-Watch intraday
 
 on:
-  push:
-    branches: ["**"]
-    paths:
-      - "hk-watch-alphalab/**"
-      - ".github/workflows/hk-watch.yml"
-  pull_request:
-    paths:
-      - "hk-watch-alphalab/**"
-      - ".github/workflows/hk-watch.yml"
+  schedule:
+    # Every 15 minutes during HK market hours, Mon-Fri.
+    # 01:00-08:45 UTC == 09:00-16:45 HKT.
+    - cron: "*/15 1-8 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      force_summary:
+        description: "Send a PushPlus/WeChat summary immediately (manual test)"
+        required: false
+        default: false
+        type: boolean
+      no_push:
+        description: "Update dashboard data only; do not send notifications"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
-  contents: read
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: hk-watch-intraday
+  cancel-in-progress: false
 
 jobs:
-  offline-tests:
+  update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: hk-watch-alphalab/requirements.txt
+
       - name: Install watcher dependencies
-        run: python -m pip install -r hk-watch-alphalab/requirements.txt
-      - name: Run leakage and watcher tests
         working-directory: hk-watch-alphalab
-        run: pytest -q
-      - name: Run CSV replay smoke test
+        run: python -m pip install -r requirements.txt
+
+      - name: Run offline tests
         working-directory: hk-watch-alphalab
-        run: python -m watcher.main --csv sample_ticks.csv --max-ticks 4
+        run: python -m pytest -q
+
+      - name: Refresh dashboard data
+        working-directory: hk-watch-alphalab
+        env:
+          pushplus_token: ${{ secrets.pushplus_token }}
+          ths_token: ${{ secrets.REFRESH_TOKEN || secrets.ths_token }}
+          WATCH_FORCE_PUSH: ${{ inputs.force_summary && '1' || '0' }}
+        run: |
+          if [ "${{ inputs.no_push }}" = "true" ]; then
+            python -m watcher.main --once --no-push
+          else
+            python -m watcher.main --once
+          fi
+
+      - name: Commit dashboard data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hk-watch-alphalab/docs
+          if git diff --cached --quiet; then
+            echo "No dashboard changes"
+          else
+            git commit -m "chore(hk-watch): refresh dashboard data [skip ci]"
+            git push
+          fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: hk-watch-alphalab/docs
+
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
