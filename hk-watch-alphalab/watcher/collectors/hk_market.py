@@ -17,7 +17,11 @@ import httpx
 
 from watcher.core.session_tagger import HKT
 
-EASTMONEY_CLIST_URL = "https://push2.eastmoney.com/api/qt/clist/get"
+EASTMONEY_CLIST_HOSTS = (
+    "https://push2.eastmoney.com",
+    "https://82.push2.eastmoney.com",
+    "https://28.push2.eastmoney.com",
+)
 EASTMONEY_REFERER = "https://quote.eastmoney.com/"
 DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
@@ -89,6 +93,38 @@ def _code(raw: Any) -> str:
     return f"{digits}.HK"
 
 
+def _fetch_eastmoney_rows(
+    client: httpx.Client,
+    params: dict[str, Any],
+    *,
+    label: str,
+) -> list[dict[str, Any]]:
+    last_error: Exception | None = None
+    for host in EASTMONEY_CLIST_HOSTS:
+        try:
+            response = client.get(
+                f"{host}/api/qt/clist/get",
+                params=params,
+                headers={"Referer": EASTMONEY_REFERER},
+            )
+            response.raise_for_status()
+            payload = response.json()
+            data = payload.get("data") if isinstance(payload, dict) else None
+            rows = data.get("diff") if isinstance(data, dict) else None
+            if rows is None:
+                raise MarketScanError(f"Eastmoney {label} response has no data.diff")
+            if isinstance(rows, dict):
+                rows = list(rows.values())
+            if not isinstance(rows, list):
+                raise MarketScanError(f"Eastmoney {label} data.diff is not a list")
+            return [row for row in rows if isinstance(row, dict)]
+        except (httpx.HTTPError, ValueError, MarketScanError) as exc:
+            last_error = exc
+    raise MarketScanError(
+        f"Eastmoney {label} request failed: {str(last_error)[:300]}"
+    )
+
+
 def _fetch_universe(
     client: httpx.Client,
     *,
@@ -107,30 +143,7 @@ def _fetch_universe(
         "fs": fs,
         "fields": FIELDS,
     }
-    last_error: Exception | None = None
-    for _ in range(2):
-        try:
-            response = client.get(
-                EASTMONEY_CLIST_URL,
-                params=params,
-                headers={"Referer": EASTMONEY_REFERER},
-            )
-            response.raise_for_status()
-            payload = response.json()
-            data = payload.get("data") if isinstance(payload, dict) else None
-            rows = data.get("diff") if isinstance(data, dict) else None
-            if rows is None:
-                raise MarketScanError("Eastmoney response has no data.diff")
-            if isinstance(rows, dict):
-                rows = list(rows.values())
-            if not isinstance(rows, list):
-                raise MarketScanError("Eastmoney data.diff is not a list")
-            return [row for row in rows if isinstance(row, dict)]
-        except (httpx.HTTPError, ValueError, MarketScanError) as exc:
-            last_error = exc
-    raise MarketScanError(
-        f"Eastmoney list request failed for {fs}: {str(last_error)[:300]}"
-    )
+    return _fetch_eastmoney_rows(client, params, label=fs)
 
 
 def _normalize_row(raw: dict[str, Any], *, kind: str) -> dict[str, Any] | None:
@@ -298,30 +311,7 @@ def _fetch_ah_list(client: httpx.Client, *, page_size: int) -> list[dict[str, An
         "fs": "b:DLMK0101",
         "fields": AH_FIELDS,
     }
-    last_error: Exception | None = None
-    for _ in range(2):
-        try:
-            response = client.get(
-                EASTMONEY_CLIST_URL,
-                params=params,
-                headers={"Referer": EASTMONEY_REFERER},
-            )
-            response.raise_for_status()
-            payload = response.json()
-            data = payload.get("data") if isinstance(payload, dict) else None
-            rows = data.get("diff") if isinstance(data, dict) else None
-            if rows is None:
-                raise MarketScanError("Eastmoney AH response has no data.diff")
-            if isinstance(rows, dict):
-                rows = list(rows.values())
-            if not isinstance(rows, list):
-                raise MarketScanError("Eastmoney AH data.diff is not a list")
-            return [row for row in rows if isinstance(row, dict)]
-        except (httpx.HTTPError, ValueError, MarketScanError) as exc:
-            last_error = exc
-    raise MarketScanError(
-        f"Eastmoney AH list request failed: {str(last_error)[:300]}"
-    )
+    return _fetch_eastmoney_rows(client, params, label="AH list")
 
 
 def _normalize_ah_row(raw: dict[str, Any]) -> dict[str, Any] | None:

@@ -7,7 +7,11 @@ from datetime import datetime
 import httpx
 import pytest
 
-from watcher.collectors.hk_market import fetch_ah_top_volume, fetch_hk_top_volume
+from watcher.collectors.hk_market import (
+    EASTMONEY_CLIST_HOSTS,
+    fetch_ah_top_volume,
+    fetch_hk_top_volume,
+)
 from watcher.core.session_tagger import HKT
 
 
@@ -156,9 +160,23 @@ def test_fetch_hk_top_volume_returns_partial_list_when_one_universe_fails():
         universe="hk_stocks_etfs",
         transport=httpx.MockTransport(handler),
     )
-    assert calls.count("m:116+t:3") == 2
+    assert calls.count("m:116+t:3") == len(EASTMONEY_CLIST_HOSTS)
     assert result["partial"] is True
     assert result["errors"]
+    assert [row["code"] for row in result["rows"]] == ["03033.HK"]
+
+
+def test_fetch_hk_top_volume_falls_back_to_alternate_host():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "push2.eastmoney.com":
+            return httpx.Response(502, text="temporary gateway error")
+        return _handler(request)
+
+    result = fetch_hk_top_volume(
+        limit=1,
+        transport=httpx.MockTransport(handler),
+    )
+    assert result["partial"] is False
     assert [row["code"] for row in result["rows"]] == ["03033.HK"]
 
 

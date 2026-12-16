@@ -130,7 +130,7 @@ python -m pytest -q                         # 离线测试
     top_n: 10
     timeout_seconds: 15
   ```
-- 任一子市场榜单抓取失败时，仍会发送可用的部分榜单并标注“部分数据源失败”；全部失败时保留原有盯盘摘要并附上失败说明，不会因为榜单故障阻断推送。`force_summary` 手动推送同样附带 Top30。
+- 东方财富请求在 502/网络错误时会自动切换备用节点；任一子市场榜单仍失败时，发送可用的部分榜单并标注“部分数据源失败”；全部失败时保留原有盯盘摘要并附上失败说明，不会因为榜单故障阻断推送。`force_summary` 手动推送同样附带 Top30 与 AH Top10。
 - 页面 JSON：`docs/data/latest.json`（当前价格、指标、健康状态、规则、今日告警、推送计划）；
   `docs/data/state.json` 是跨周期幂等状态（推送时段记录、健康守卫状态），由工作流提交以跨 runner 保持。
 - 推送周期发生时，`latest.json` 还会附带当次的 `top_volume` 快照，便于核对推送时使用的榜单数据。
@@ -217,7 +217,7 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 
 ## 6. 测试覆盖
 
-`python -m pytest -q`（90 项）覆盖：
+`python -m pytest -q`（91 项）覆盖：
 - 时段边界、周末/节假日/时区转换、竞价隔离；
 - 指标因果性：追加未来 bars、篡改未来价格、基准未来数据不能改变早期快照；
 - 竞价 bar 不污染 VWAP/ATR/量比；
