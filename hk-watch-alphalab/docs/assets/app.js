@@ -436,7 +436,7 @@ function renderChartPanel(data) {
 
 function render(data) {
   appState.data = data;
-  document.title = String(data.page_title || 'HK-WATCH // ALPHALAB');
+  document.title = String(data.page_title || '章鱼 AI');
 
   const health = data.health || {};
   const paused = Boolean(health.paused);

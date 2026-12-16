@@ -13,12 +13,12 @@
   "health_guards": {
     "07709.HK": {
       "last_data_ts": "2026-12-16T16:08:30+08:00",
-      "last_observation_wall": "2026-12-16T20:48:22.752086+08:00",
+      "last_observation_wall": "2026-12-16T21:18:26.041567+08:00",
       "last_price": 13.82,
-      "last_price_ts": "2026-12-16T20:48:22.752086+08:00",
+      "last_price_ts": "2026-12-16T21:18:26.041567+08:00",
       "was_paused": false,
       "source": "sina"
     }
   },
-  "last_cycle_at": "2026-12-16T20:48:22.752086+08:00"
+  "last_cycle_at": "2026-12-16T21:18:26.041567+08:00"
 }
