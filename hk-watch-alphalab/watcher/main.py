@@ -736,21 +736,7 @@ def _build_summary_message(payload: dict[str, Any], settings: Settings) -> Notif
     top_volume = payload.get("top_volume")
     ah_top_volume = payload.get("ah_top_volume")
     page_url = str(payload.get("page_url") or "")
-    first = symbols[0] if symbols else None
-    if first and first.get("quote"):
-        lead = (
-            f"{first.get('code')} {_fmt_price(first['quote'].get('price'))} "
-            f"{_fmt_pct(first['quote'].get('change_pct'))}"
-        )
-    else:
-        lead = str(first.get("code")) if first else "HK-WATCH"
-    title = f"HK-WATCH {time_text} | {lead}"
-    if paused:
-        title = "⚠ " + title + " | FEED PAUSED"
-    if isinstance(top_volume, dict) and top_volume.get("rows"):
-        title = f"{title} | 成交量Top30"
-    if isinstance(ah_top_volume, dict) and ah_top_volume.get("rows"):
-        title = f"{title} | AH Top10"
+    title = "章鱼 AI"
 
     lines: list[str] = []
     html: list[str] = []
@@ -759,7 +745,8 @@ def _build_summary_message(payload: dict[str, Any], settings: Settings) -> Notif
         "padding:12px;border:2px solid #23f0ff;line-height:1.55;font-size:13px"
     )
     html.append(f'<div style="{base}">')
-    html.append('<div style="color:#ffd74a;font-weight:bold">HK-WATCH // ALPHALAB</div>')
+    html.append('<div style="color:#ffd74a;font-weight:bold">章鱼 AI</div>')
+    html.append('<div style="color:#7d91b3;font-size:11px">作者：章鱼 AI</div>')
     html.append(
         f'<div style="color:#7d91b3">{html_escape(time_text)} HKT · '
         f'{html_escape(str(payload.get("session_label") or payload.get("session") or ""))}</div>'
@@ -770,7 +757,8 @@ def _build_summary_message(payload: dict[str, Any], settings: Settings) -> Notif
         f'<div style="margin-top:6px">FEED <b style="color:{status_color}">{status_text}</b> '
         f'· {html_escape(str(health.get("reason") or ""))}</div>'
     )
-    lines.append(f"HK-WATCH // ALPHALAB  {time_text} HKT")
+    lines.append(f"章鱼 AI  {time_text} HKT")
+    lines.append("作者：章鱼 AI")
     lines.append(
         f"{payload.get('session_label') or payload.get('session')} · FEED {status_text} · "
         f"{health.get('reason', '')}"

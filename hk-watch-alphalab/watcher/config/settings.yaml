@@ -93,5 +93,5 @@ notifications:
 
 docs_dir: "docs"
 state_file: "docs/data/state.json"
-page_title: "HK-WATCH // ALPHALAB"
+page_title: "章鱼 AI"
 page_url: "https://k-macao.github.io/008/"

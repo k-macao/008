@@ -122,7 +122,7 @@ class Settings:
     notifications: dict[str, dict[str, Any]] = field(default_factory=dict)
     docs_dir: str = "docs"
     state_file: str = "docs/data/state.json"
-    page_title: str = "HK WATCH :: ALPHALAB"
+    page_title: str = "章鱼 AI"
     page_url: str = ""
 
 
@@ -254,7 +254,7 @@ def load_settings(path: str | Path) -> Settings:
         },
         docs_dir=str(raw.get("docs_dir", "docs")),
         state_file=str(raw.get("state_file", "docs/data/state.json")),
-        page_title=str(raw.get("page_title", "HK WATCH :: ALPHALAB")),
+        page_title=str(raw.get("page_title", "章鱼 AI")),
         page_url=str(raw.get("page_url") or ""),
     )
 

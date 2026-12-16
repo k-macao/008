@@ -175,7 +175,8 @@ def test_summary_message_and_paused_suppression(tmp_path):
     )
     settings = load_config(ROOT / "watcher" / "config")[1]
     message = _build_summary_message(payload, settings)
-    assert "HK-WATCH" in message.title
+    assert message.title == "章鱼 AI"
+    assert "作者：章鱼 AI" in message.text
     assert TARGET in message.html
     assert "TODAY ALERTS" in message.text
     assert "打开 DOS 看板" in message.html
@@ -196,7 +197,8 @@ def test_summary_message_and_paused_suppression(tmp_path):
         },
     )
     paused_message = _build_summary_message(paused, settings)
-    assert "FEED PAUSED" in paused_message.title
+    assert paused_message.title == "章鱼 AI"
+    assert "FEED PAUSED" in paused_message.text
     assert "业务规则告警暂停推送" in paused_message.text
     assert "SHOULD_NOT_APPEAR" not in paused_message.text
 
@@ -351,5 +353,4 @@ def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
     assert "成交量 TOP30" in sent[0].text
     assert "自选股" in sent[0].text
     assert "A+H 两地上市 · H股成交量 TOP10" in sent[0].text
-    assert "成交量Top30" in sent[0].title
-    assert "AH Top10" in sent[0].title
+    assert sent[0].title == "章鱼 AI"

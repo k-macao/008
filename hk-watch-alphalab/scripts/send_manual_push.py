@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--format", default=os.environ.get("PUSH_FORMAT", "html"))
     parser.add_argument("--priority", default=os.environ.get("PUSH_PRIORITY", "LOW"))
     args = parser.parse_args(argv)
-    title = (args.title or "").strip() or "HK-WATCH 公告"
+    title = (args.title or "").strip() or "章鱼 AI"
     try:
         if args.content_file:
             content = Path(args.content_file).read_text(encoding="utf-8")
