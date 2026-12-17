@@ -726,6 +726,109 @@ def _render_ah_top_volume(
     return html_parts, text_lines
 
 
+TRANSMISSION_CONTENT_FILE = (
+    Path(__file__).resolve().parent / "content" / "transmission.json"
+)
+
+
+def _load_transmission_content() -> dict[str, Any]:
+    try:
+        return json.loads(TRANSMISSION_CONTENT_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _render_transmission_column(
+    page_url: str,
+) -> tuple[list[str], list[str]]:
+    content = _load_transmission_content()
+    focus = content.get("focus") or []
+    cases = content.get("cases") or []
+    tips = content.get("tips") or []
+    if not cases:
+        return [], []
+    html_parts: list[str] = [
+        "<div style='margin-top:12px;border-top:1px dotted #23f0ff;padding-top:8px'>"
+    ]
+    html_parts.append(
+        f"<div style='color:#ffd74a;font-weight:bold'>跨市场传导 · {len(cases)} 条框架</div>"
+    )
+    if page_url:
+        html_parts.append(
+            f"<div style='font-size:11px;margin-top:3px'><a href='{html_escape(page_url)}' "
+            f"style='color:#5dff5d'>打开跨市场传导栏目 →</a></div>"
+        )
+    text_lines: list[str] = ["", f"跨市场传导 · {len(cases)} 条框架"]
+    if page_url:
+        text_lines.append(f"完整栏目: {page_url}")
+
+    if focus:
+        html_parts.append(
+            "<div style='margin-top:8px;color:#ffd74a'><b>重点拆解</b></div>"
+        )
+        text_lines.append("【重点拆解】")
+    for item in focus:
+        title = str(item.get("title") or "")
+        html_parts.append(
+            f"<div style='margin-top:6px;color:#ffd74a'><b>{html_escape(title)}</b></div>"
+        )
+        text_lines.append(title)
+        for paragraph in item.get("paragraphs") or []:
+            html_parts.append(
+                f"<div style='font-size:11px;margin-top:2px'>{html_escape(str(paragraph))}</div>"
+            )
+            text_lines.append(str(paragraph))
+        for bullet in item.get("bullets") or []:
+            html_parts.append(
+                f"<div style='font-size:11px;color:#7d91b3;margin-top:2px'>• "
+                f"{html_escape(str(bullet))}</div>"
+            )
+            text_lines.append(f"• {bullet}")
+
+    html_parts.append(
+        f"<div style='margin-top:8px;color:#ffd74a'><b>{len(cases)} 个传导案例</b></div>"
+    )
+    text_lines.append(f"【{len(cases)} 个传导案例】")
+    current_section = ""
+    for case in cases:
+        section = str(case.get("section") or "")
+        if section and section != current_section:
+            current_section = section
+            html_parts.append(
+                f"<div style='margin-top:6px;color:#23f0ff'>{html_escape(section)}</div>"
+            )
+            text_lines.append(section)
+        no = str(case.get("no") or "")
+        title = str(case.get("title") or "")
+        logic = str(case.get("logic") or "")
+        html_parts.append(
+            f"<div style='margin-top:4px'><b>{html_escape(no)} {html_escape(title)}</b></div>"
+        )
+        html_parts.append(
+            f"<div style='font-size:11px;color:#7d91b3;margin-top:1px'>"
+            f"{html_escape(logic)}</div>"
+        )
+        text_lines.append(f"{no} {title}")
+        text_lines.append(logic)
+
+    if tips:
+        html_parts.append(
+            "<div style='margin-top:8px;color:#ffd74a'><b>使用小贴士</b></div>"
+        )
+        text_lines.append("【使用小贴士】")
+        for tip in tips:
+            title = str(tip.get("title") or "")
+            body = str(tip.get("body") or "")
+            html_parts.append(
+                f"<div style='font-size:11px;margin-top:2px'><b>{html_escape(title)}</b> "
+                f"{html_escape(body)}</div>"
+            )
+            text_lines.append(f"{title} {body}")
+
+    html_parts.append("</div>")
+    return html_parts, text_lines
+
+
 def _build_summary_message(payload: dict[str, Any], settings: Settings) -> NotificationMessage:
     now_dt = datetime.fromisoformat(str(payload.get("now_hkt")))
     time_text = now_dt.strftime("%H:%M")
@@ -843,6 +946,16 @@ def _build_summary_message(payload: dict[str, Any], settings: Settings) -> Notif
     if len(shown_alerts) > 12:
         html.append(f"<div>… 还有 {len(shown_alerts) - 12} 条，见页面</div>")
         lines.append(f"… 还有 {len(shown_alerts) - 12} 条，见页面")
+
+    if settings.push.include_transmission:
+        transmission_url = (
+            f"{page_url.rstrip('/')}/transmission.html" if page_url else ""
+        )
+        transmission_html, transmission_text = _render_transmission_column(
+            transmission_url
+        )
+        html.extend(transmission_html)
+        lines.extend(transmission_text)
 
     if page_url:
         html.append(

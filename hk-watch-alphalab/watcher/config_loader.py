@@ -85,6 +85,7 @@ class PushConfig:
     )
     grace_minutes: int = 30
     force_env: str = "WATCH_FORCE_PUSH"
+    include_transmission: bool = False
 
 
 @dataclass
@@ -225,6 +226,7 @@ def load_settings(path: str | Path) -> Settings:
         slot_times_hkt=[str(t) for t in (push_raw.get("slot_times_hkt") or ["10:15", "13:15", "15:45"])],
         grace_minutes=int(push_raw.get("grace_minutes", 30)),
         force_env=str(push_raw.get("force_env", "WATCH_FORCE_PUSH")),
+        include_transmission=bool(push_raw.get("include_transmission", False)),
     )
     top_volume = TopVolumeConfig(
         enabled=bool(top_volume_raw.get("enabled", False)),

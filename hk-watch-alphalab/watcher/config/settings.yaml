@@ -56,6 +56,7 @@ push:
   enabled: true
   slot_times_hkt: ["10:15", "13:15", "15:45"]
   grace_minutes: 30
+  include_transmission: true   # 推送内附「跨市场传导」20 条；需 PushPlus 会员 10 万字额度
 
 # 每次定时微信推送附带的全市场成交量排行
 top_volume:

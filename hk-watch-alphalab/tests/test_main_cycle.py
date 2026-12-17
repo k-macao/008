@@ -177,9 +177,17 @@ def test_summary_message_and_paused_suppression(tmp_path):
     message = _build_summary_message(payload, settings)
     assert message.title == "章鱼 AI"
     assert "作者：章鱼 AI" in message.text
+    assert "跨市场传导 · 20 条框架" in message.html
+    assert "20 个传导案例" in message.html
+    assert "VIX 飙升：全球风险偏好的“总开关”" in message.text
     assert TARGET in message.html
     assert "TODAY ALERTS" in message.text
     assert "打开 DOS 看板" in message.html
+
+    settings_without_transmission = copy.deepcopy(settings)
+    settings_without_transmission.push.include_transmission = False
+    without_transmission = _build_summary_message(payload, settings_without_transmission)
+    assert "跨市场传导" not in without_transmission.text
 
     paused = copy.deepcopy(payload)
     paused["health"]["paused"] = True
