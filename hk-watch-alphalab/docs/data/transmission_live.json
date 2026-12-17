@@ -1,0 +1,1239 @@
+{
+  "as_of": "2026-12-17T13:17:39.508232+08:00",
+  "source_note": "Yahoo Finance / DICJ / HandyBulk / Eastmoney / Sina / Trading Economics",
+  "indicators": {
+    "vix": {
+      "id": "vix",
+      "label": "VIX",
+      "source": "Yahoo Finance",
+      "unit": "点",
+      "missing": false,
+      "value": 23.77,
+      "change_1d_pct": -6.417,
+      "change_5d_pct": 14.6647,
+      "as_of": "2026-12-17T05:15:01+08:00",
+      "display": "VIX 23.77点 1D -6.42% 5D +14.66%"
+    },
+    "nvda": {
+      "id": "nvda",
+      "label": "英伟达",
+      "source": "Yahoo Finance",
+      "unit": "美元",
+      "missing": false,
+      "value": 123.28,
+      "change_1d_pct": 3.405,
+      "change_5d_pct": -7.1827,
+      "as_of": "2026-12-17T05:00:00+08:00",
+      "display": "英伟达 123.28美元 1D +3.40% 5D -7.18%"
+    },
+    "tsm": {
+      "id": "tsm",
+      "label": "台积电",
+      "source": "Yahoo Finance",
+      "unit": "美元",
+      "missing": false,
+      "value": 333.4,
+      "change_1d_pct": 5.038,
+      "change_5d_pct": -2.3519,
+      "as_of": "2026-12-17T05:00:02+08:00",
+      "display": "台积电 333.40美元 1D +5.04% 5D -2.35%"
+    },
+    "usdjpy": {
+      "id": "usdjpy",
+      "label": "美元/日元",
+      "source": "Yahoo Finance",
+      "unit": "",
+      "missing": false,
+      "value": 162.088,
+      "change_1d_pct": -0.037,
+      "change_5d_pct": 0.617,
+      "as_of": "2026-12-17T13:18:08+08:00",
+      "display": "美元/日元 162.0880 1D -0.04% 5D +0.62%"
+    },
+    "brent": {
+      "id": "brent",
+      "label": "布伦特原油",
+      "source": "Yahoo Finance",
+      "unit": "美元/桶",
+      "missing": false,
+      "value": 86.39,
+      "change_1d_pct": 2.116,
+      "change_5d_pct": -4.2027,
+      "as_of": "2026-12-17T13:07:47+08:00",
+      "display": "布伦特原油 86.39美元/桶 1D +2.12% 5D -4.20%"
+    },
+    "wti": {
+      "id": "wti",
+      "label": "WTI原油",
+      "source": "Yahoo Finance",
+      "unit": "美元/桶",
+      "missing": false,
+      "value": 79.9,
+      "change_1d_pct": 1.991,
+      "change_5d_pct": -2.4539,
+      "as_of": "2026-12-17T13:05:50+08:00",
+      "display": "WTI原油 79.90美元/桶 1D +1.99% 5D -2.45%"
+    },
+    "tsla": {
+      "id": "tsla",
+      "label": "特斯拉",
+      "source": "Yahoo Finance",
+      "unit": "美元",
+      "missing": false,
+      "value": 363.56,
+      "change_1d_pct": -0.715,
+      "change_5d_pct": 4.166,
+      "as_of": "2026-12-17T05:00:01+08:00",
+      "display": "特斯拉 363.56美元 1D -0.71% 5D +4.17%"
+    },
+    "aapl": {
+      "id": "aapl",
+      "label": "苹果",
+      "source": "Yahoo Finance",
+      "unit": "美元",
+      "missing": false,
+      "value": 326.57,
+      "change_1d_pct": -0.339,
+      "change_5d_pct": -7.2955,
+      "as_of": "2026-12-17T05:00:01+08:00",
+      "display": "苹果 326.57美元 1D -0.34% 5D -7.30%"
+    },
+    "lvmh": {
+      "id": "lvmh",
+      "label": "LVMH",
+      "source": "Yahoo Finance",
+      "unit": "欧元",
+      "missing": false,
+      "value": 357.7,
+      "change_1d_pct": -3.429,
+      "change_5d_pct": -9.4545,
+      "as_of": "2026-12-17T00:39:08+08:00",
+      "display": "LVMH 357.70欧元 1D -3.43% 5D -9.45%"
+    },
+    "hxc": {
+      "id": "hxc",
+      "label": "中概金龙指数",
+      "source": "Yahoo Finance",
+      "unit": "点",
+      "missing": false,
+      "value": 5380.035,
+      "change_1d_pct": -0.5501,
+      "change_5d_pct": null,
+      "as_of": "2026-12-17T06:15:59+08:00",
+      "display": "中概金龙指数 5,380.03点 1D -0.55%"
+    },
+    "tnx": {
+      "id": "tnx",
+      "label": "美债10Y收益率",
+      "source": "Yahoo Finance",
+      "unit": "%",
+      "missing": false,
+      "value": 4.895,
+      "change_1d_pct": 1.1573,
+      "change_5d_pct": -0.8507,
+      "as_of": "2026-12-17T03:59:55+08:00",
+      "display": "美债10Y收益率 4.895% 1D +1.16% 5D -0.85%"
+    },
+    "cnh": {
+      "id": "cnh",
+      "label": "美元/离岸人民币",
+      "source": "Yahoo Finance",
+      "unit": "",
+      "missing": false,
+      "value": 6.7219,
+      "change_1d_pct": 0.0686,
+      "change_5d_pct": null,
+      "as_of": "2026-12-17T13:18:09+08:00",
+      "display": "美元/离岸人民币 6.7219 1D +0.07%"
+    },
+    "dxy": {
+      "id": "dxy",
+      "label": "美元指数",
+      "source": "Yahoo Finance",
+      "unit": "",
+      "missing": false,
+      "value": 106.496,
+      "change_1d_pct": -0.114,
+      "change_5d_pct": 0.7817,
+      "as_of": "2026-12-17T13:08:07+08:00",
+      "display": "美元指数 106.50 1D -0.11% 5D +0.78%"
+    },
+    "gold": {
+      "id": "gold",
+      "label": "COMEX黄金",
+      "source": "Yahoo Finance",
+      "unit": "美元/盎司",
+      "missing": false,
+      "value": 3697.1,
+      "change_1d_pct": 1.602,
+      "change_5d_pct": -1.3001,
+      "as_of": "2026-12-17T13:08:04+08:00",
+      "display": "COMEX黄金 3,697.10美元/盎司 1D +1.60% 5D -1.30%"
+    },
+    "copper": {
+      "id": "copper",
+      "label": "COMEX铜",
+      "source": "Yahoo Finance",
+      "unit": "美元/磅",
+      "missing": false,
+      "value": 5.412,
+      "change_1d_pct": 2.258,
+      "change_5d_pct": -1.1507,
+      "as_of": "2026-12-17T13:07:30+08:00",
+      "display": "COMEX铜 5.4120美元/磅 1D +2.26% 5D -1.15%"
+    },
+    "aluminum": {
+      "id": "aluminum",
+      "label": "铝期货",
+      "source": "Yahoo Finance",
+      "unit": "美元/吨",
+      "missing": false,
+      "value": 2716.75,
+      "change_1d_pct": -0.101,
+      "change_5d_pct": -5.8971,
+      "as_of": "2026-12-17T02:27:56+08:00",
+      "display": "铝期货 2,716.75美元/吨 1D -0.10% 5D -5.90%"
+    },
+    "sox": {
+      "id": "sox",
+      "label": "费城半导体指数",
+      "source": "Yahoo Finance",
+      "unit": "点",
+      "missing": false,
+      "value": 9369.93,
+      "change_1d_pct": 5.992,
+      "change_5d_pct": 1.5365,
+      "as_of": "2026-12-17T06:15:59+08:00",
+      "display": "费城半导体指数 9,369.93点 1D +5.99% 5D +1.54%"
+    },
+    "hstech": {
+      "id": "hstech",
+      "label": "恒生科技ETF",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 3.474,
+      "change_1d_pct": -0.287,
+      "change_5d_pct": 0.8125,
+      "as_of": "2026-12-17T13:03:09+08:00",
+      "display": "恒生科技ETF 3.474港元 1D -0.29% 5D +0.81%"
+    },
+    "hsi": {
+      "id": "hsi",
+      "label": "恒生指数",
+      "source": "Yahoo Finance",
+      "unit": "点",
+      "missing": false,
+      "value": 21892.38,
+      "change_1d_pct": -0.293,
+      "change_5d_pct": -2.3726,
+      "as_of": "2026-12-17T13:03:08+08:00",
+      "display": "恒生指数 21,892.38点 1D -0.29% 5D -2.37%"
+    },
+    "hsce": {
+      "id": "hsce",
+      "label": "国企指数",
+      "source": "Yahoo Finance",
+      "unit": "点",
+      "missing": false,
+      "value": 7477.82,
+      "change_1d_pct": -0.135,
+      "change_5d_pct": -0.8432,
+      "as_of": "2026-12-17T13:03:08+08:00",
+      "display": "国企指数 7,477.82点 1D -0.14% 5D -0.84%"
+    },
+    "smic": {
+      "id": "smic",
+      "label": "中芯国际",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 50.35,
+      "change_1d_pct": 0.74,
+      "change_5d_pct": -2.0428,
+      "as_of": "2026-12-17T13:03:09+08:00",
+      "display": "中芯国际 50.35港元 1D +0.74% 5D -2.04%"
+    },
+    "huahong": {
+      "id": "huahong",
+      "label": "华虹半导体",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 72.0,
+      "change_1d_pct": -0.963,
+      "change_5d_pct": -7.8695,
+      "as_of": "2026-12-17T13:03:01+08:00",
+      "display": "华虹半导体 72.00港元 1D -0.96% 5D -7.87%"
+    },
+    "cnooc": {
+      "id": "cnooc",
+      "label": "中海油",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 21.52,
+      "change_1d_pct": 0.938,
+      "change_5d_pct": 0.1862,
+      "as_of": "2026-12-17T13:03:04+08:00",
+      "display": "中海油 21.52港元 1D +0.94% 5D +0.19%"
+    },
+    "petrochina": {
+      "id": "petrochina",
+      "label": "中石油",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 9.225,
+      "change_1d_pct": 1.485,
+      "change_5d_pct": -1.1254,
+      "as_of": "2026-12-17T13:03:00+08:00",
+      "display": "中石油 9.22港元 1D +1.49% 5D -1.13%"
+    },
+    "sinopec": {
+      "id": "sinopec",
+      "label": "中石化",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 4.49,
+      "change_1d_pct": 1.126,
+      "change_5d_pct": 1.3544,
+      "as_of": "2026-12-17T13:02:43+08:00",
+      "display": "中石化 4.49港元 1D +1.13% 5D +1.35%"
+    },
+    "cathay": {
+      "id": "cathay",
+      "label": "国泰航空",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 14.74,
+      "change_1d_pct": -0.405,
+      "change_5d_pct": 0.0,
+      "as_of": "2026-12-17T13:03:07+08:00",
+      "display": "国泰航空 14.74港元 1D -0.41% 5D +0.00%"
+    },
+    "airchina": {
+      "id": "airchina",
+      "label": "中国国航",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 3.645,
+      "change_1d_pct": -2.41,
+      "change_5d_pct": 4.5911,
+      "as_of": "2026-12-17T13:02:48+08:00",
+      "display": "中国国航 3.65港元 1D -2.41% 5D +4.59%"
+    },
+    "china_eastern": {
+      "id": "china_eastern",
+      "label": "中国东航",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 2.535,
+      "change_1d_pct": -0.977,
+      "change_5d_pct": 6.962,
+      "as_of": "2026-12-17T13:03:01+08:00",
+      "display": "中国东航 2.54港元 1D -0.98% 5D +6.96%"
+    },
+    "cosco": {
+      "id": "cosco",
+      "label": "中远海控",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 16.8,
+      "change_1d_pct": 1.205,
+      "change_5d_pct": -2.6087,
+      "as_of": "2026-12-17T13:02:47+08:00",
+      "display": "中远海控 16.80港元 1D +1.21% 5D -2.61%"
+    },
+    "ooil": {
+      "id": "ooil",
+      "label": "东方海外",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 139.0,
+      "change_1d_pct": 1.906,
+      "change_5d_pct": -7.5183,
+      "as_of": "2026-12-17T13:00:29+08:00",
+      "display": "东方海外 139.00港元 1D +1.91% 5D -7.52%"
+    },
+    "ganfeng": {
+      "id": "ganfeng",
+      "label": "赣锋锂业",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 19.7,
+      "change_1d_pct": -1.055,
+      "change_5d_pct": 2.4974,
+      "as_of": "2026-12-17T13:03:10+08:00",
+      "display": "赣锋锂业 19.70港元 1D -1.05% 5D +2.50%"
+    },
+    "tianqi": {
+      "id": "tianqi",
+      "label": "天齐锂业",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 20.38,
+      "change_1d_pct": -1.546,
+      "change_5d_pct": 1.2922,
+      "as_of": "2026-12-17T13:03:05+08:00",
+      "display": "天齐锂业 20.38港元 1D -1.55% 5D +1.29%"
+    },
+    "byd": {
+      "id": "byd",
+      "label": "比亚迪",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 55.1,
+      "change_1d_pct": -0.81,
+      "change_5d_pct": -0.2715,
+      "as_of": "2026-12-17T13:03:08+08:00",
+      "display": "比亚迪 55.10港元 1D -0.81% 5D -0.27%"
+    },
+    "xpeng": {
+      "id": "xpeng",
+      "label": "小鹏汽车",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 34.78,
+      "change_1d_pct": -0.287,
+      "change_5d_pct": 4.1317,
+      "as_of": "2026-12-17T13:02:52+08:00",
+      "display": "小鹏汽车 34.78港元 1D -0.29% 5D +4.13%"
+    },
+    "liauto": {
+      "id": "liauto",
+      "label": "理想汽车",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 43.9,
+      "change_1d_pct": -2.271,
+      "change_5d_pct": 5.5289,
+      "as_of": "2026-12-17T13:02:40+08:00",
+      "display": "理想汽车 43.90港元 1D -2.27% 5D +5.53%"
+    },
+    "nio": {
+      "id": "nio",
+      "label": "蔚来",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 20.04,
+      "change_1d_pct": -2.339,
+      "change_5d_pct": 6.2003,
+      "as_of": "2026-12-17T13:03:03+08:00",
+      "display": "蔚来 20.04港元 1D -2.34% 5D +6.20%"
+    },
+    "sunny": {
+      "id": "sunny",
+      "label": "舜宇光学",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 66.05,
+      "change_1d_pct": 0.533,
+      "change_5d_pct": 5.5955,
+      "as_of": "2026-12-17T13:03:01+08:00",
+      "display": "舜宇光学 66.05港元 1D +0.53% 5D +5.60%"
+    },
+    "aac": {
+      "id": "aac",
+      "label": "瑞声科技",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 33.88,
+      "change_1d_pct": -0.82,
+      "change_5d_pct": 1.074,
+      "as_of": "2026-12-17T13:02:59+08:00",
+      "display": "瑞声科技 33.88港元 1D -0.82% 5D +1.07%"
+    },
+    "byd_electronics": {
+      "id": "byd_electronics",
+      "label": "比亚迪电子",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 18.07,
+      "change_1d_pct": 0.389,
+      "change_5d_pct": 4.4509,
+      "as_of": "2026-12-17T13:02:15+08:00",
+      "display": "比亚迪电子 18.07港元 1D +0.39% 5D +4.45%"
+    },
+    "chowtaifook": {
+      "id": "chowtaifook",
+      "label": "周大福",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 11.41,
+      "change_1d_pct": 0.706,
+      "change_5d_pct": -1.468,
+      "as_of": "2026-12-17T13:03:10+08:00",
+      "display": "周大福 11.41港元 1D +0.71% 5D -1.47%"
+    },
+    "prada": {
+      "id": "prada",
+      "label": "普拉达",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 33.04,
+      "change_1d_pct": 1.102,
+      "change_5d_pct": -8.4765,
+      "as_of": "2026-12-17T13:03:08+08:00",
+      "display": "普拉达 33.04港元 1D +1.10% 5D -8.48%"
+    },
+    "tencent": {
+      "id": "tencent",
+      "label": "腾讯控股",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 341.0,
+      "change_1d_pct": -0.409,
+      "change_5d_pct": -2.4041,
+      "as_of": "2026-12-17T13:03:09+08:00",
+      "display": "腾讯控股 341.00港元 1D -0.41% 5D -2.40%"
+    },
+    "alibaba": {
+      "id": "alibaba",
+      "label": "阿里巴巴",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 81.3,
+      "change_1d_pct": -0.974,
+      "change_5d_pct": -4.6893,
+      "as_of": "2026-12-17T13:03:10+08:00",
+      "display": "阿里巴巴 81.30港元 1D -0.97% 5D -4.69%"
+    },
+    "meituan": {
+      "id": "meituan",
+      "label": "美团",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 68.15,
+      "change_1d_pct": -1.16,
+      "change_5d_pct": 0.5904,
+      "as_of": "2026-12-17T13:03:05+08:00",
+      "display": "美团 68.15港元 1D -1.16% 5D +0.59%"
+    },
+    "coland": {
+      "id": "coland",
+      "label": "中国海外发展",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 10.78,
+      "change_1d_pct": -1.101,
+      "change_5d_pct": -2.4434,
+      "as_of": "2026-12-17T13:02:50+08:00",
+      "display": "中国海外发展 10.78港元 1D -1.10% 5D -2.44%"
+    },
+    "crland": {
+      "id": "crland",
+      "label": "华润置地",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 26.76,
+      "change_1d_pct": -0.742,
+      "change_5d_pct": -0.8154,
+      "as_of": "2026-12-17T13:03:08+08:00",
+      "display": "华润置地 26.76港元 1D -0.74% 5D -0.82%"
+    },
+    "vanke": {
+      "id": "vanke",
+      "label": "万科企业",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 1.875,
+      "change_1d_pct": 1.351,
+      "change_5d_pct": -3.8462,
+      "as_of": "2026-12-17T13:02:02+08:00",
+      "display": "万科企业 1.88港元 1D +1.35% 5D -3.85%"
+    },
+    "galaxy": {
+      "id": "galaxy",
+      "label": "银河娱乐",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 30.9,
+      "change_1d_pct": -1.088,
+      "change_5d_pct": -7.2629,
+      "as_of": "2026-12-17T13:03:06+08:00",
+      "display": "银河娱乐 30.90港元 1D -1.09% 5D -7.26%"
+    },
+    "sands": {
+      "id": "sands",
+      "label": "金沙中国",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 9.65,
+      "change_1d_pct": -0.771,
+      "change_5d_pct": -6.2196,
+      "as_of": "2026-12-17T13:03:08+08:00",
+      "display": "金沙中国 9.65港元 1D -0.77% 5D -6.22%"
+    },
+    "mgm": {
+      "id": "mgm",
+      "label": "美高梅中国",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 9.285,
+      "change_1d_pct": 0.705,
+      "change_5d_pct": -4.6225,
+      "as_of": "2026-12-17T13:03:08+08:00",
+      "display": "美高梅中国 9.29港元 1D +0.70% 5D -4.62%"
+    },
+    "zhaojin": {
+      "id": "zhaojin",
+      "label": "招金矿业",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 16.58,
+      "change_1d_pct": 1.531,
+      "change_5d_pct": 1.3447,
+      "as_of": "2026-12-17T13:03:01+08:00",
+      "display": "招金矿业 16.58港元 1D +1.53% 5D +1.34%"
+    },
+    "zijin": {
+      "id": "zijin",
+      "label": "紫金矿业",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 24.54,
+      "change_1d_pct": 0.245,
+      "change_5d_pct": -3.9906,
+      "as_of": "2026-12-17T13:03:08+08:00",
+      "display": "紫金矿业 24.54港元 1D +0.24% 5D -3.99%"
+    },
+    "chalco": {
+      "id": "chalco",
+      "label": "中国铝业",
+      "source": "Yahoo Finance",
+      "unit": "港元",
+      "missing": false,
+      "value": 5.925,
+      "change_1d_pct": 0.424,
+      "change_5d_pct": -0.0,
+      "as_of": "2026-12-17T13:03:02+08:00",
+      "display": "中国铝业 5.92港元 1D +0.42% 5D -0.00%"
+    },
+    "hsmpi": {
+      "id": "hsmpi",
+      "label": "内地地产指数",
+      "source": "Yahoo Finance",
+      "unit": "点",
+      "missing": false,
+      "value": 1133.44,
+      "change_1d_pct": -0.616,
+      "change_5d_pct": null,
+      "as_of": "2026-12-17T13:03:08+08:00",
+      "display": "内地地产指数 1,133.44点 1D -0.62%"
+    },
+    "bdi": {
+      "id": "bdi",
+      "label": "BDI",
+      "source": "HandyBulk / Baltic Exchange",
+      "unit": "点",
+      "missing": false,
+      "value": 3193,
+      "change_1d_pct": -0.9308,
+      "change_5d_pct": -4.8853,
+      "as_of": "16-December-2026",
+      "display": "BDI 3,193点 1D -0.93% 5D -4.89%"
+    },
+    "lithium": {
+      "id": "lithium",
+      "label": "碳酸锂连续",
+      "source": "Sina Finance",
+      "unit": "元/吨",
+      "missing": false,
+      "value": 89380.0,
+      "change_1d_pct": 1.5451,
+      "display": "碳酸锂连续 89,380元/吨 1D +1.55%"
+    },
+    "ggr": {
+      "id": "ggr",
+      "label": "澳门GGR",
+      "source": "DICJ",
+      "unit": "百万澳门元",
+      "missing": false,
+      "value": 18774,
+      "change_yoy_pct": -11.0,
+      "change_mom_pct": -13.4041,
+      "period": "2026-11",
+      "display": "澳门GGR 18,774百万澳门元 同比 -11.00% 环比 -13.40% 2026-11"
+    },
+    "cpi": {
+      "id": "cpi",
+      "label": "美国CPI同比",
+      "source": "Trading Economics / BLS",
+      "unit": "%",
+      "missing": false,
+      "value": 3.7,
+      "period": "2026-11",
+      "display": "美国CPI同比 3.70% 2026-11"
+    },
+    "southbound": {
+      "id": "southbound",
+      "label": "南向资金净买入",
+      "source": "东方财富",
+      "unit": "亿港元",
+      "missing": false,
+      "value": 65.0703,
+      "period": "2026-12-16",
+      "display": "南向资金净买入 65.07亿港元 2026-12-16"
+    }
+  },
+  "cases": [
+    {
+      "no": "01",
+      "section": "一、情绪与 AI 龙头映射",
+      "title": "VIX（恐慌指数）飙升 → 港股高 Beta 科技/小盘股承压，资金切向高股息与公用事业",
+      "drivers": [
+        {
+          "id": "vix",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "hstech",
+          "expected": "down"
+        },
+        {
+          "id": "hsi",
+          "expected": "down"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：VIX 23.77点 1D -6.42% 5D +14.66% → 港股映射：恒生科技ETF 3.474港元 1D -0.29% 5D +0.81%；恒生指数 21,892.38点 1D -0.29% 5D -2.37%"
+    },
+    {
+      "no": "02",
+      "section": "一、情绪与 AI 龙头映射",
+      "title": "英伟达（NVDA）财报超预期或指引上调 → 港股 AI 算力、光模块及云厂商板块上涨",
+      "drivers": [
+        {
+          "id": "nvda",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "hstech",
+          "expected": "up"
+        },
+        {
+          "id": "tencent",
+          "expected": "up"
+        },
+        {
+          "id": "alibaba",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：英伟达 123.28美元 1D +3.40% 5D -7.18% → 港股映射：恒生科技ETF 3.474港元 1D -0.29% 5D +0.81%；腾讯控股 341.00港元 1D -0.41% 5D -2.40%；阿里巴巴 81.30港元 1D -0.97% 5D -4.69%"
+    },
+    {
+      "no": "03",
+      "section": "一、情绪与 AI 龙头映射",
+      "title": "台积电（TSM）月度营收/资本开支超预期 → 港股晶圆代工与半导体设备上涨",
+      "drivers": [
+        {
+          "id": "tsm",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "smic",
+          "expected": "up"
+        },
+        {
+          "id": "huahong",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "台积电月度营收未自动接入，当前用 TSM 股价与港股半导体映射观察。",
+      "data_line": "驱动：台积电 333.40美元 1D +5.04% 5D -2.35% → 港股映射：中芯国际 50.35港元 1D +0.74% 5D -2.04%；华虹半导体 72.00港元 1D -0.96% 5D -7.87%"
+    },
+    {
+      "no": "04",
+      "section": "二、利率、汇市与大宗商品传导",
+      "title": "日本央行加息、日元大幅升值（套息交易平仓） → 港股短期出现无差别流动性回调",
+      "drivers": [
+        {
+          "id": "usdjpy",
+          "expected": "down"
+        }
+      ],
+      "targets": [
+        {
+          "id": "hsi",
+          "expected": "down"
+        },
+        {
+          "id": "hstech",
+          "expected": "down"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：美元/日元 162.0880 1D -0.04% 5D +0.62% → 港股映射：恒生指数 21,892.38点 1D -0.29% 5D -2.37%；恒生科技ETF 3.474港元 1D -0.29% 5D +0.81%"
+    },
+    {
+      "no": "05",
+      "section": "二、利率、汇市与大宗商品传导",
+      "title": "国际油价（布伦特/WTI）大涨 → 港股“三桶油”上涨，但航空与物流板块承压",
+      "drivers": [
+        {
+          "id": "brent",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cnooc",
+          "expected": "up"
+        },
+        {
+          "id": "petrochina",
+          "expected": "up"
+        },
+        {
+          "id": "cathay",
+          "expected": "down"
+        },
+        {
+          "id": "airchina",
+          "expected": "down"
+        },
+        {
+          "id": "china_eastern",
+          "expected": "down"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：布伦特原油 86.39美元/桶 1D +2.12% 5D -4.20% → 港股映射：中海油 21.52港元 1D +0.94% 5D +0.19%；中石油 9.22港元 1D +1.49% 5D -1.13%；国泰航空 14.74港元 1D -0.41% 5D +0.00%；中国国航 3.65港元 1D -2.41% 5D +4.59%；中国东航 2.54港元 1D -0.98% 5D +6.96%"
+    },
+    {
+      "no": "06",
+      "section": "二、利率、汇市与大宗商品传导",
+      "title": "波罗的海干散货指数（BDI）/ 集运指数大涨 → 港股航运与港口板块上涨",
+      "drivers": [
+        {
+          "id": "bdi",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "cosco",
+          "expected": "up"
+        },
+        {
+          "id": "ooil",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：BDI 3,193点 1D -0.93% 5D -4.89% → 港股映射：中远海控 16.80港元 1D +1.21% 5D -2.61%；东方海外 139.00港元 1D +1.91% 5D -7.52%"
+    },
+    {
+      "no": "07",
+      "section": "二、利率、汇市与大宗商品传导",
+      "title": "碳酸锂价格止跌反弹 → 港股锂矿与新能源电池板块上涨",
+      "drivers": [
+        {
+          "id": "lithium",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "ganfeng",
+          "expected": "up"
+        },
+        {
+          "id": "tianqi",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：碳酸锂连续 89,380元/吨 1D +1.55% → 港股映射：赣锋锂业 19.70港元 1D -1.05% 5D +2.50%；天齐锂业 20.38港元 1D -1.55% 5D +1.29%"
+    },
+    {
+      "no": "08",
+      "section": "三、行业巨头与消费风向标映射",
+      "title": "特斯拉（TSLA）大涨 / 自动驾驶或销量超预期 → 港股造车新势力与智能驾驶板块上涨",
+      "drivers": [
+        {
+          "id": "tsla",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "byd",
+          "expected": "up"
+        },
+        {
+          "id": "xpeng",
+          "expected": "up"
+        },
+        {
+          "id": "liauto",
+          "expected": "up"
+        },
+        {
+          "id": "nio",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：特斯拉 363.56美元 1D -0.71% 5D +4.17% → 港股映射：比亚迪 55.10港元 1D -0.81% 5D -0.27%；小鹏汽车 34.78港元 1D -0.29% 5D +4.13%；理想汽车 43.90港元 1D -2.27% 5D +5.53%；蔚来 20.04港元 1D -2.34% 5D +6.20%"
+    },
+    {
+      "no": "09",
+      "section": "三、行业巨头与消费风向标映射",
+      "title": "苹果（AAPL）新品发布会超预期 / 销量数据回暖 → 港股“果链”消费电子板块上涨",
+      "drivers": [
+        {
+          "id": "aapl",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "sunny",
+          "expected": "up"
+        },
+        {
+          "id": "aac",
+          "expected": "up"
+        },
+        {
+          "id": "byd_electronics",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：苹果 326.57美元 1D -0.34% 5D -7.30% → 港股映射：舜宇光学 66.05港元 1D +0.53% 5D +5.60%；瑞声科技 33.88港元 1D -0.82% 5D +1.07%；比亚迪电子 18.07港元 1D +0.39% 5D +4.45%"
+    },
+    {
+      "no": "10",
+      "section": "三、行业巨头与消费风向标映射",
+      "title": "美股/欧股奢侈品巨头（如 LVMH）大中华区营收回暖 → 港股高端消费、免税与黄金珠宝上涨",
+      "drivers": [
+        {
+          "id": "lvmh",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "chowtaifook",
+          "expected": "up"
+        },
+        {
+          "id": "prada",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：LVMH 357.70欧元 1D -3.43% 5D -9.45% → 港股映射：周大福 11.41港元 1D +0.71% 5D -1.47%；普拉达 33.04港元 1D +1.10% 5D -8.48%"
+    },
+    {
+      "no": "11",
+      "section": "三、行业巨头与消费风向标映射",
+      "title": "中概股指数（HXC / 金龙指数）夜盘大涨 → 次日港股开盘高开、互联网龙头领涨",
+      "drivers": [
+        {
+          "id": "hxc",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "tencent",
+          "expected": "up"
+        },
+        {
+          "id": "alibaba",
+          "expected": "up"
+        },
+        {
+          "id": "meituan",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：中概金龙指数 5,380.03点 1D -0.55% → 港股映射：腾讯控股 341.00港元 1D -0.41% 5D -2.40%；阿里巴巴 81.30港元 1D -0.97% 5D -4.69%；美团 68.15港元 1D -1.16% 5D +0.59%"
+    },
+    {
+      "no": "12",
+      "section": "四、政策与资金面信号",
+      "title": "香港特区政府/内地出台房产松绑或降息降准 → 港股内房股与物业管理板块脉冲式上涨",
+      "drivers": [],
+      "targets": [
+        {
+          "id": "coland",
+          "expected": "up"
+        },
+        {
+          "id": "crland",
+          "expected": "up"
+        },
+        {
+          "id": "vanke",
+          "expected": "up"
+        }
+      ],
+      "event": "政策事件（房产松绑 / 降息降准）",
+      "note": "政策事件未接入文本源；用地产股与地产指数作为市场反应代理。",
+      "data_line": "驱动：政策事件（房产松绑 / 降息降准） → 港股映射：中国海外发展 10.78港元 1D -1.10% 5D -2.44%；华润置地 26.76港元 1D -0.74% 5D -0.82%；万科企业 1.88港元 1D +1.35% 5D -3.85%"
+    },
+    {
+      "no": "13",
+      "section": "四、政策与资金面信号",
+      "title": "澳门月度博彩毛收入（GGR）超预期 → 港股濠赌股（金沙、银娱等）上涨",
+      "drivers": [
+        {
+          "id": "ggr",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "galaxy",
+          "expected": "up"
+        },
+        {
+          "id": "sands",
+          "expected": "up"
+        },
+        {
+          "id": "mgm",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "GGR 为官方月度实际值；缺少市场一致预期，无法确认是否“超预期”。",
+      "data_line": "驱动：澳门GGR 18,774百万澳门元 同比 -11.00% 环比 -13.40% 2026-11 → 港股映射：银河娱乐 30.90港元 1D -1.09% 5D -7.26%；金沙中国 9.65港元 1D -0.77% 5D -6.22%；美高梅中国 9.29港元 1D +0.70% 5D -4.62%"
+    },
+    {
+      "no": "14",
+      "section": "五、利率、汇率与市场宽度补充",
+      "title": "美债 10 年期收益率快速上行 → 港股高估值成长股承压，高股息与公用事业相对占优",
+      "drivers": [
+        {
+          "id": "tnx",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "hstech",
+          "expected": "down"
+        },
+        {
+          "id": "hsi",
+          "expected": "down"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：美债10Y收益率 4.895% 1D +1.16% 5D -0.85% → 港股映射：恒生科技ETF 3.474港元 1D -0.29% 5D +0.81%；恒生指数 21,892.38点 1D -0.29% 5D -2.37%"
+    },
+    {
+      "no": "15",
+      "section": "五、利率、汇率与市场宽度补充",
+      "title": "美元指数走强 / 离岸人民币（CNH）走弱 → 港股外资流出压力上升，航空、美元债与进口链承压",
+      "drivers": [
+        {
+          "id": "cnh",
+          "expected": "up"
+        },
+        {
+          "id": "dxy",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "hsi",
+          "expected": "down"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：美元/离岸人民币 6.7219 1D +0.07%；美元指数 106.50 1D -0.11% 5D +0.78% → 港股映射：恒生指数 21,892.38点 1D -0.29% 5D -2.37%"
+    },
+    {
+      "no": "16",
+      "section": "五、利率、汇率与市场宽度补充",
+      "title": "美联储降息预期升温 / 美国 CPI 低于预期 → 港股科技成长、地产与黄金反弹",
+      "drivers": [
+        {
+          "id": "cpi",
+          "expected": "down"
+        }
+      ],
+      "targets": [
+        {
+          "id": "hstech",
+          "expected": "up"
+        },
+        {
+          "id": "hsi",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "CPI 为官方同比最新值；缺少市场一致预期，降息预期以实际通胀与美债/美元走势观察。",
+      "data_line": "驱动：美国CPI同比 3.70% 2026-11 → 港股映射：恒生科技ETF 3.474港元 1D -0.29% 5D +0.81%；恒生指数 21,892.38点 1D -0.29% 5D -2.37%"
+    },
+    {
+      "no": "17",
+      "section": "五、利率、汇率与市场宽度补充",
+      "title": "国际金价创新高 → 港股黄金与有色矿企上涨，避险和降息交易升温",
+      "drivers": [
+        {
+          "id": "gold",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "zhaojin",
+          "expected": "up"
+        },
+        {
+          "id": "zijin",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：COMEX黄金 3,697.10美元/盎司 1D +1.60% 5D -1.30% → 港股映射：招金矿业 16.58港元 1D +1.53% 5D +1.34%；紫金矿业 24.54港元 1D +0.24% 5D -3.99%"
+    },
+    {
+      "no": "18",
+      "section": "五、利率、汇率与市场宽度补充",
+      "title": "铜、铝等工业金属上涨 → 港股资源股上涨，制造业中下游成本压力上升",
+      "drivers": [
+        {
+          "id": "copper",
+          "expected": "up"
+        },
+        {
+          "id": "aluminum",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "zijin",
+          "expected": "up"
+        },
+        {
+          "id": "chalco",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：COMEX铜 5.4120美元/磅 1D +2.26% 5D -1.15%；铝期货 2,716.75美元/吨 1D -0.10% 5D -5.90% → 港股映射：紫金矿业 24.54港元 1D +0.24% 5D -3.99%；中国铝业 5.92港元 1D +0.42% 5D -0.00%"
+    },
+    {
+      "no": "19",
+      "section": "五、利率、汇率与市场宽度补充",
+      "title": "费城半导体指数 / 全球半导体销额超预期 → 港股半导体代工、设备与封测链上涨",
+      "drivers": [
+        {
+          "id": "sox",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "smic",
+          "expected": "up"
+        },
+        {
+          "id": "huahong",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：费城半导体指数 9,369.93点 1D +5.99% 5D +1.54% → 港股映射：中芯国际 50.35港元 1D +0.74% 5D -2.04%；华虹半导体 72.00港元 1D -0.96% 5D -7.87%"
+    },
+    {
+      "no": "20",
+      "section": "五、利率、汇率与市场宽度补充",
+      "title": "南向资金 / 港股通持续大幅净流入 → 港股互联网龙头与高股息蓝筹估值修复",
+      "drivers": [
+        {
+          "id": "southbound",
+          "expected": "up"
+        }
+      ],
+      "targets": [
+        {
+          "id": "tencent",
+          "expected": "up"
+        },
+        {
+          "id": "alibaba",
+          "expected": "up"
+        },
+        {
+          "id": "meituan",
+          "expected": "up"
+        }
+      ],
+      "event": null,
+      "note": "",
+      "data_line": "驱动：南向资金净买入 65.07亿港元 2026-12-16 → 港股映射：腾讯控股 341.00港元 1D -0.41% 5D -2.40%；阿里巴巴 81.30港元 1D -0.97% 5D -4.69%；美团 68.15港元 1D -1.16% 5D +0.59%"
+    }
+  ],
+  "errors": [],
+  "ai": {
+    "model": "deepseek-flash",
+    "text": "",
+    "error": "DeepSeek 返回空内容"
+  }
+}

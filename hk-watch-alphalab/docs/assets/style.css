@@ -387,6 +387,26 @@ a:hover { color: var(--amber); border-color: var(--amber); }
 .tips-grid div { border-left: 2px solid var(--cyan-dim); padding-left: 10px; color: var(--dim); font-size: 0.78rem; line-height: 1.75; }
 .tips-grid strong { color: var(--cyan); font-weight: 400; display: block; margin-bottom: 3px; }
 
+.transmission-live { color: var(--dim); font-size: 0.78rem; line-height: 1.75; }
+.transmission-live .live-meta-line { color: var(--dim); font-size: 0.72rem; margin-bottom: 6px; }
+.transmission-live .live-error { color: var(--red); margin: 4px 0; }
+.transmission-live .ai-analysis {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 6px 0 10px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--cyan-dim);
+  background: rgba(0, 22, 46, 0.6);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 0.76rem;
+  line-height: 1.75;
+}
+.transmission-live .live-case { margin: 5px 0; padding-bottom: 5px; border-bottom: 1px dotted #0b4d62; }
+.transmission-live .live-case-title { color: var(--ink); }
+.transmission-live .live-case-data { color: var(--dim); font-size: 0.72rem; margin-top: 2px; }
+.transmission-live .live-case-no { color: var(--cyan); margin-right: 6px; }
+
 @keyframes blink { 50% { opacity: 0; } }
 
 @media (max-width: 940px) {
