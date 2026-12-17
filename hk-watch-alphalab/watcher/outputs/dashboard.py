@@ -26,6 +26,7 @@ class DashboardBuilder:
     def _static_files(self) -> list[str]:
         return [
             "index.html",
+            "transmission.html",
             "assets/style.css",
             "assets/app.js",
         ]

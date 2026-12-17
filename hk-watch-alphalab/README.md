@@ -50,7 +50,7 @@ hk-watch-alphalab/
 ├── scripts/build_dataset.py    # 拉取真实 5m 行情并生成 AlphaLab parquet
 ├── scripts/build_alphapilot_daily.py  # AlphaPilot 日线 + Yahoo 基准日线
 ├── tests/                      # 无泄漏、时段、冷却、健康、数据源、主流程、导出测试
-├── docs/                       # GitHub Pages 产物（index.html + data/latest.json + state.json）
+├── docs/                       # GitHub Pages 产物（index.html + transmission.html + data/latest.json + state.json）
 └── external/MSML/              # 稀疏克隆的 AlphaLab 上游（git 忽略）
 ```
 
@@ -110,6 +110,7 @@ python -m pytest -q                         # 离线测试
   - `force_summary=true`：立即发送一次汇总（验证推送；不会改变每天 3 次的时间表状态）；
   - `no_push=true`：只更新页面不推送。
 - 页面：https://k-macao.github.io/008/ （首次启用 Pages 后生效；数据文件在 `hk-watch-alphalab/docs/data/`）。
+- 新栏目：https://k-macao.github.io/008/transmission.html （跨市场传导：20 个案例，VIX 与英伟达单独拆解，顶部看板可进入）。
 - 每次工作流提交 docs 时不会再次触发自己；初始手动提交用 `[skip ci]` 避免旧测试工作流被无关改动触发。
 
 ### 推送与页面数据
