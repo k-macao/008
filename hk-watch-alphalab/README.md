@@ -231,7 +231,7 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 
 ## 6. 测试覆盖
 
-`python -m pytest -q`（96 项）覆盖：
+`python -m pytest -q`（97 项）覆盖：
 - 时段边界、周末/节假日/时区转换、竞价隔离；
 - 指标因果性：追加未来 bars、篡改未来价格、基准未来数据不能改变早期快照；
 - 竞价 bar 不污染 VWAP/ATR/量比；

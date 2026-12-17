@@ -256,12 +256,20 @@ def _parse_yahoo_chart(data: dict[str, Any]) -> dict[str, Any]:
         value = _number(closes[-1])
     if value is None:
         raise ValueError("Yahoo quote has no price")
-    previous = _number(meta.get("chartPreviousClose")) or _number(meta.get("previousClose"))
-    if previous is None and len(closes) >= 2:
+    # Prefer the last two daily closes. Yahoo's meta change can be stale or
+    # corrupted for some indices (for example ^VIX), while daily closes are
+    # consistent with the same chart series used for the 5-day change.
+    if len(closes) >= 2:
         previous = _number(closes[-2])
-    change_1d = _number(meta.get("regularMarketChangePercent"))
-    if change_1d is None and previous:
-        change_1d = (value / previous - 1.0) * 100.0
+    else:
+        previous = _number(meta.get("chartPreviousClose")) or _number(
+            meta.get("previousClose")
+        )
+    change_1d = (
+        (value / previous - 1.0) * 100.0 if previous else None
+    )
+    if change_1d is None:
+        change_1d = _number(meta.get("regularMarketChangePercent"))
     change_5d = None
     if len(closes) >= 6:
         change_5d = (value / closes[-6] - 1.0) * 100.0

@@ -3,12 +3,14 @@ from datetime import datetime
 from watcher.collectors.transmission_live import (
     _parse_bdi,
     _parse_ggr,
+    _parse_yahoo_chart,
     build_ai_prompt,
     build_transmission_snapshot,
     generate_ai_analysis,
 )
 from watcher.core.session_tagger import HKT
 import httpx
+import pytest
 
 NOW = datetime(2026, 12, 17, 13, 0, tzinfo=HKT)
 
@@ -109,3 +111,28 @@ def test_ai_request_uses_deepseek_api(monkeypatch):
     assert result["text"].startswith("【总览】")
     assert seen["authorization"] == "Bearer test-key"
     assert "deepseek-flash" in seen["body"]
+
+
+def test_yahoo_1d_change_uses_daily_closes_not_bad_meta():
+    parsed = _parse_yahoo_chart(
+        {
+            "chart": {
+                "result": [
+                    {
+                        "meta": {
+                            "regularMarketPrice": 23.77,
+                            "regularMarketChangePercent": -51.658,
+                            "chartPreviousClose": 22.91,
+                        },
+                        "timestamp": [1, 2, 3, 4],
+                        "indicators": {
+                            "quote": [
+                                {"close": [23.25, 24.61, 25.40, 23.77]}
+                            ]
+                        },
+                    }
+                ]
+            }
+        }
+    )
+    assert parsed["change_1d_pct"] == pytest.approx(-6.42, abs=0.02)
