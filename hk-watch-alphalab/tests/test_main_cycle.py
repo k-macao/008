@@ -311,11 +311,36 @@ def _ah_top_volume_fixture():
     }
 
 
+def _transmission_live_fixture():
+    return {
+        "as_of": NOW.isoformat(),
+        "source_note": "Yahoo Finance / DICJ",
+        "indicators": {},
+        "cases": [
+            {
+                "no": "01",
+                "section": "一、情绪与 AI 龙头映射",
+                "title": "VIX（恐慌指数）飙升 → 港股高 Beta 科技/小盘股承压",
+                "drivers": [{"id": "vix", "expected": "up"}],
+                "targets": [{"id": "hstech", "expected": "down"}],
+                "data_line": "驱动：VIX 25.00点 1D +10.00% → 港股映射：恒生科技ETF 3.400港元 1D -1.20%",
+            }
+        ],
+        "errors": [],
+        "ai": {
+            "model": "deepseek-flash",
+            "text": "AI 总览：VIX 上行，港股科技承压。\n01|验证|VIX 上行且科技回调。",
+            "error": "",
+        },
+    }
+
+
 def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
     import watcher.main as main_module
 
     captured: dict = {}
     captured_ah: dict = {}
+    captured_live: dict = {}
 
     def fake_fetch(**kwargs):
         captured.update(kwargs)
@@ -324,6 +349,10 @@ def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
     def fake_fetch_ah(**kwargs):
         captured_ah.update(kwargs)
         return _ah_top_volume_fixture()
+
+    def fake_fetch_live(**kwargs):
+        captured_live.update(kwargs)
+        return _transmission_live_fixture()
 
     sent = []
 
@@ -340,6 +369,12 @@ def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
 
     monkeypatch.setattr(main_module, "fetch_hk_top_volume", fake_fetch)
     monkeypatch.setattr(main_module, "fetch_ah_top_volume", fake_fetch_ah)
+    monkeypatch.setattr(main_module, "fetch_transmission_live", fake_fetch_live)
+    monkeypatch.setattr(
+        main_module,
+        "generate_ai_analysis",
+        lambda live, **kwargs: _transmission_live_fixture()["ai"],
+    )
     monkeypatch.setattr(main_module, "Notifier", FakeNotifier)
     payload = run_cycle(
         ROOT / "watcher" / "config",
@@ -355,10 +390,15 @@ def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
     assert captured["now"] == NOW
     assert captured_ah["limit"] == 10
     assert captured_ah["now"] == NOW
+    assert captured_live["now"] == NOW
     assert payload["top_volume"]["rows"][0]["code"] == TARGET
     assert payload["ah_top_volume"]["rows"][0]["h_code"] == "00939.HK"
+    assert payload["transmission_live"]["cases"][0]["no"] == "01"
+    assert (tmp_path / "docs" / "data" / "transmission_live.json").exists()
     assert len(sent) == 1
     assert "成交量 TOP30" in sent[0].text
     assert "自选股" in sent[0].text
     assert "A+H 两地上市 · H股成交量 TOP10" in sent[0].text
+    assert "跨市场传导 · 实时匹配与 AI 分析" in sent[0].text
+    assert "AI 总览：VIX 上行" in sent[0].text
     assert sent[0].title == "章鱼 AI"

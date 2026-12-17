@@ -33,6 +33,10 @@ from watcher.collectors.hk_market import (
     fetch_ah_top_volume,
     fetch_hk_top_volume,
 )
+from watcher.collectors.transmission_live import (
+    fetch_transmission_live,
+    generate_ai_analysis,
+)
 from watcher.config_loader import Instrument, Settings, Watchlist, load_config
 from watcher.core.health_guard import HealthGuard, HealthStatus
 from watcher.core.indicator_engine import IndicatorEngine, InstrumentSpec
@@ -829,6 +833,75 @@ def _render_transmission_column(
     return html_parts, text_lines
 
 
+def _render_transmission_live(
+    live: dict[str, Any],
+) -> tuple[list[str], list[str]]:
+    cases = live.get("cases") or []
+    errors = [str(item) for item in (live.get("errors") or []) if item]
+    as_of = _market_time(live.get("as_of"))
+    source_note = str(live.get("source_note") or "")
+    ai = live.get("ai") if isinstance(live.get("ai"), dict) else {}
+    ai_text = str(ai.get("text") or "")
+    ai_error = str(ai.get("error") or "")
+    ai_model = str(ai.get("model") or "")
+    html_parts: list[str] = [
+        "<div style='margin-top:12px;border-top:1px dotted #23f0ff;padding-top:8px'>",
+        "<div style='color:#ffd74a;font-weight:bold'>跨市场传导 · 实时匹配与 AI 分析</div>",
+        f"<div style='font-size:11px;color:#7d91b3'>数据时间：{html_escape(as_of)} HKT"
+        + (f" · {html_escape(source_note)}" if source_note else "")
+        + "</div>",
+    ]
+    text_lines: list[str] = [
+        "",
+        "跨市场传导 · 实时匹配与 AI 分析",
+        f"数据时间：{as_of} HKT"
+        + (f" · {source_note}" if source_note else ""),
+    ]
+    if errors:
+        html_parts.append(
+            f"<div style='font-size:11px;color:#ff5c5c'>数据缺口：{html_escape('; '.join(errors)[:240])}</div>"
+        )
+        text_lines.append(f"数据缺口：{'; '.join(errors)[:240]}")
+    if ai_text:
+        html_parts.append(
+            f"<div style='margin-top:6px;color:#23f0ff'><b>AI 分析"
+            + (f"（{html_escape(ai_model)}）" if ai_model else "")
+            + "</b></div>"
+        )
+        html_parts.append(
+            f"<div style='font-size:11px;line-height:1.7'>"
+            + "<br>".join(html_escape(part) for part in ai_text.splitlines())
+            + "</div>"
+        )
+        text_lines.append("【AI 分析】")
+        text_lines.append(ai_text)
+    elif ai_error:
+        html_parts.append(
+            f"<div style='font-size:11px;color:#ffd74a'>AI 分析暂不可用：{html_escape(ai_error)}</div>"
+        )
+        text_lines.append(f"AI 分析暂不可用：{ai_error}")
+    if cases:
+        html_parts.append(
+            "<div style='margin-top:6px;color:#23f0ff'><b>20 条实时匹配</b></div>"
+        )
+        text_lines.append("【20 条实时匹配】")
+        for case in cases:
+            no = str(case.get("no") or "")
+            title = str(case.get("title") or "")
+            data_line = str(case.get("data_line") or "")
+            html_parts.append(
+                f"<div style='margin-top:4px'><b>{html_escape(no)} {html_escape(title)}</b></div>"
+            )
+            html_parts.append(
+                f"<div style='font-size:11px;color:#7d91b3'>"
+                f"{html_escape(data_line)}</div>"
+            )
+            text_lines.append(f"{no} {title}")
+            text_lines.append(data_line)
+    html_parts.append("</div>")
+    return html_parts, text_lines
+
+
 def _build_summary_message(payload: dict[str, Any], settings: Settings) -> NotificationMessage:
     now_dt = datetime.fromisoformat(str(payload.get("now_hkt")))
     time_text = now_dt.strftime("%H:%M")
@@ -951,6 +1024,11 @@ def _build_summary_message(payload: dict[str, Any], settings: Settings) -> Notif
         transmission_url = (
             f"{page_url.rstrip('/')}/transmission.html" if page_url else ""
         )
+        live = payload.get("transmission_live")
+        if isinstance(live, dict):
+            live_html, live_text = _render_transmission_live(live)
+            html.extend(live_html)
+            lines.extend(live_text)
         transmission_html, transmission_text = _render_transmission_column(
             transmission_url
         )
@@ -1351,6 +1429,34 @@ def run_cycle(
                     "summary": {},
                 }
                 log.warning("AH top volume fetch failed: %s", exc)
+        if (
+            push_enabled
+            and (force or due_slot)
+            and settings.transmission_live.enabled
+        ):
+            try:
+                live = fetch_transmission_live(
+                    now=now_hkt,
+                    timeout_seconds=settings.transmission_live.timeout_seconds,
+                )
+                if settings.transmission_live.ai_enabled:
+                    live["ai"] = generate_ai_analysis(
+                        live,
+                        model=settings.transmission_live.ai_model,
+                        timeout_seconds=settings.transmission_live.ai_timeout_seconds,
+                        now=now_hkt,
+                    )
+                payload["transmission_live"] = live
+            except Exception as exc:  # noqa: BLE001 - keep the regular summary push
+                payload["transmission_live"] = {
+                    "as_of": now_hkt.isoformat(),
+                    "source_note": "跨市场传导实时数据",
+                    "indicators": {},
+                    "cases": [],
+                    "errors": [str(exc)[:300]],
+                    "ai": {"model": "", "text": "", "error": "数据采集失败"},
+                }
+                log.warning("transmission live fetch failed: %s", exc)
         if push_enabled and (force or due_slot):
             message = _build_summary_message(payload, settings)
             notifier = Notifier(settings)
@@ -1389,6 +1495,19 @@ def run_cycle(
         _prune_sent(state["push"].setdefault("sent", {}), now_hkt)
         save_state(state_path, state)
         DashboardBuilder(docs_path).write(payload)
+        if payload.get("transmission_live"):
+            live_path = docs_path / "data" / "transmission_live.json"
+            live_path.parent.mkdir(parents=True, exist_ok=True)
+            live_path.write_text(
+                json.dumps(
+                    to_jsonable(payload["transmission_live"]),
+                    ensure_ascii=False,
+                    indent=2,
+                    allow_nan=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
         log.info(
             "cycle done session=%s health=%s paused=%s alerts_today=%d symbols=%d",
             session.value,

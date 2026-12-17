@@ -57,6 +57,7 @@ jobs:
         env:
           pushplus_token: ${{ secrets.pushplus_token }}
           ths_token: ${{ secrets.REFRESH_TOKEN || secrets.ths_token }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_TOKEN }}
           WATCH_FORCE_PUSH: ${{ inputs.force_summary && '1' || '0' }}
         run: |
           if [ "${{ inputs.no_push }}" = "true" ]; then

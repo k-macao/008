@@ -197,6 +197,8 @@ def test_top_volume_config_is_loaded():
     assert settings.top_volume.sort_by == "volume"
     assert settings.ah_volume.enabled is True
     assert settings.ah_volume.top_n == 10
+    assert settings.transmission_live.enabled is True
+    assert settings.transmission_live.ai_enabled is True
 
 
 def _ah_raw(

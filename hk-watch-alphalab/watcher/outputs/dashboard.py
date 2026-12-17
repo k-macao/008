@@ -29,6 +29,7 @@ class DashboardBuilder:
             "transmission.html",
             "assets/style.css",
             "assets/app.js",
+            "assets/transmission.js",
         ]
 
     def write(self, payload: dict[str, Any]) -> Path:

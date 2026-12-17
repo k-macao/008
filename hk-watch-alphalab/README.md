@@ -100,17 +100,18 @@ python -m pytest -q                         # 离线测试
 - 计划任务：`*/15 1-8 * * 1-5` UTC = 港股交易时段每 15 分钟一次（HKT 09:00–16:45）。
 - 每天 3 次微信推送：`settings.yaml` 的 `push.slot_times_hkt: [10:15, 13:15, 15:45]`；
   每次触发窗口宽 `grace_minutes: 30`，按日期记录已发时段避免重复。GitHub 调度可能延迟，宽窗口可容忍。
-  每次推送包含目标盯盘摘要 + 港股成交量 Top30 + A+H 公司 H 股成交量 Top10；分别由 `top_volume.enabled` / `ah_volume.enabled` 控制。
+  每次推送包含目标盯盘摘要 + 港股成交量 Top30 + A+H 公司 H 股成交量 Top10 + 跨市场传导实时数据与 AI 分析；分别由 `top_volume.enabled` / `ah_volume.enabled` / `transmission_live.enabled` 控制。
 - 工作流动作：checkout → 安装依赖 → 跑离线测试 → `watcher.main --once` → 提交 `hk-watch-alphalab/docs`
   → 上传 Pages 产物 → `actions/deploy-pages`。
 - Secrets（仓库 Settings → Secrets and variables → Actions）：
   - `pushplus_token`（必需；微信推送）
   - `REFRESH_TOKEN` 或 `ths_token`（可选；有效的 iFinD refresh_token，工作流优先使用前者，过期时自动回退）
+  - `deepseek_token`（可选但推荐；用于跨市场传导的 AI 分析，工作流会映射为 `DEEPSEEK_API_KEY`；缺失时仍会推送实时数据，但 AI 部分显示未配置）
 - `workflow_dispatch` 可手动触发：
   - `force_summary=true`：立即发送一次汇总（验证推送；不会改变每天 3 次的时间表状态）；
   - `no_push=true`：只更新页面不推送。
 - 页面：https://k-macao.github.io/008/ （首次启用 Pages 后生效；数据文件在 `hk-watch-alphalab/docs/data/`）。
-- 新栏目：https://k-macao.github.io/008/transmission.html （跨市场传导：20 个案例，VIX 与英伟达单独拆解，顶部看板可进入）。
+- 新栏目：https://k-macao.github.io/008/transmission.html （跨市场传导：20 个案例，VIX 与英伟达单独拆解，顶部看板可进入；页面顶部显示实时数据匹配与 AI 分析）。
 - 每次工作流提交 docs 时不会再次触发自己；初始手动提交用 `[skip ci]` 避免旧测试工作流被无关改动触发。
 
 ### 推送与页面数据
@@ -120,6 +121,7 @@ python -m pytest -q                         # 离线测试
 - Top30 分析包含每只股票的成交量、成交额、量比、换手率、主力净额、价格涨跌和“放量/缩量/量平 × 涨跌/主力流入流出”标签；同时输出涨跌家数、量比≥1.5 家数、主力净流入家数、成交额/量比/主力资金领头羊及行业分布。自选目标（如 `07709.HK`）进入 Top30 时会高亮并显示排名。
 - A+H 两地上市公司取同一公司的 A 股和 H 股，按 **H 股成交量（股）** 排 Top10；展示 A 股/ H 股价格与涨跌、H 股成交量、H 股成交额、H 股量比和 H 股量价/资金标签。数据源为东方财富 AH 股比价，文档标注约 15 分钟延迟。
 - 跨市场传导：微信推送正文附 20 条框架（含 VIX、英伟达拆解），与网页栏目同源；完整版约 2.5 万字符，需 PushPlus 会员的 10 万字额度。非会员请将 `push.include_transmission` 设为 `false`，以免触发 2 万字上限。
+- 实时匹配：每次推送时用真实源数据更新 20 条因果链——Yahoo Finance 取 VIX、NVDA、TSM、TSLA、AAPL、LVMH、HXC、美债10Y、美元/CNH、黄金、铜铝、SOX 及港股映射标的；DICJ 取澳门月度 GGR；HandyBulk 取 BDI；Sina 取碳酸锂连续；东方财富取南向资金；Trading Economics 取美国 CPI 同比。AI 使用 DeepSeek，按“验证 / 部分验证 / 未验证 / 数据不足 / 事件驱动”逐条研判。数据与 AI 紧跟在推送里的跨市场传导栏目顶部，网页栏目通过 `data/transmission_live.json` 渲染。
 - 配置：
   ```yaml
   push:
@@ -134,10 +136,17 @@ python -m pytest -q                         # 离线测试
     enabled: true
     top_n: 10
     timeout_seconds: 15
+  transmission_live:
+    enabled: true
+    ai_enabled: true
+    ai_model: "deepseek-flash"
+    timeout_seconds: 25
+    ai_timeout_seconds: 90
   ```
 - 东方财富请求在 502/网络错误时会自动切换备用节点；任一子市场榜单仍失败时，发送可用的部分榜单并标注“部分数据源失败”；全部失败时保留原有盯盘摘要并附上失败说明，不会因为榜单故障阻断推送。`force_summary` 手动推送同样附带 Top30、AH Top10 与跨市场传导。
 - 页面 JSON：`docs/data/latest.json`（当前价格、指标、健康状态、规则、今日告警、推送计划）；
   `docs/data/state.json` 是跨周期幂等状态（推送时段记录、健康守卫状态），由工作流提交以跨 runner 保持。
+- 实时传导文件：`docs/data/transmission_live.json`（20 条实时的驱动/映射数据与 DeepSeek AI 研判），网页栏目顶部在每次推送后更新；页面原静态 20 条案例继续作为框架说明。
 - 推送周期发生时，`latest.json` 还会附带当次的 `top_volume` 快照，便于核对推送时使用的榜单数据。
 - 页面风格：DOS/CRT 复古终端；使用本地 CSS/JS，无外部 CDN；红涨绿跌（港股习惯）；扫描线、等宽字体、ASCII banner、闪烁光标。
 
@@ -222,7 +231,7 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 
 ## 6. 测试覆盖
 
-`python -m pytest -q`（91 项）覆盖：
+`python -m pytest -q`（96 项）覆盖：
 - 时段边界、周末/节假日/时区转换、竞价隔离；
 - 指标因果性：追加未来 bars、篡改未来价格、基准未来数据不能改变早期快照；
 - 竞价 bar 不污染 VWAP/ATR/量比；
@@ -234,6 +243,7 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 - AlphaPilot 代码映射、MCP 响应解析、过期 refresh token 刷新、AlphaPilot/Yahoo 日线对齐与日线数据集合并；
 - 港股成交量排行合并排序、部分数据源失败降级、量价/资金标签与推送消息中的 Top30 渲染。
 - A+H 公司 H 股成交量排行、A/H 双市场代码映射、H 股成交量排序与推送消息中的 AH Top10 渲染。
+- 跨市场传导实时快照、BDI/GGR 解析、AI 提示词与缺少密钥时的降级；网页实时 JS 与推送中的“实时匹配 + AI 分析”渲染。
 
 ## 7. 重要限制与安全说明
 
@@ -241,6 +251,7 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 - 免费数据可能有延迟、缺口或成交量/成交额口径差异；看板 `fetch_errors` 与 `FEED` 状态会暴露回退和异常。
 - 港股成交量 Top30 来自东方财富公开榜单，盘中数据可能延迟；默认包含股票与 ETF/REIT、排除窝轮/牛熊证，且是按成交股数排序。它仅用于盘面活跃度参考，不构成投资建议。
 - A+H Top10 来自东方财富 AH 股比价，文档标注约 15 分钟延迟；只按 H 股成交量排序，A 股数据用于同一公司 A/H 对照。
+- 跨市场传导的实时快照只在每次推送时刷新（页面保留最近一次）；AI 分析只基于所提供的数据，不构成投资建议。事件类（政策）缺少自动文本源，月度 GGR/CPI 缺少市场一致预期，相关结论会标注数据缺口；Yahoo 行情可能延迟或缺失。
 - AlphaPilot 日线是独立补充：仅覆盖港股日线、没有 KRX 000660，不能替代 5 分钟实时盯盘；其基准由 Yahoo 日线补齐。
 - GitHub Actions 的 cron 只能精确到约 5 分钟且可能排队延迟；盘中每 15 分钟刷新，不是交易所级 tick 实时推送。
 - 交易所公众假期未内置日历；假期会出现无新 bar/行情滞后，健康守卫会标记异常而非伪造数据。

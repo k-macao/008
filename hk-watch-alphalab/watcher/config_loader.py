@@ -105,6 +105,15 @@ class AHVolumeConfig:
 
 
 @dataclass
+class TransmissionLiveConfig:
+    enabled: bool = False
+    ai_enabled: bool = True
+    ai_model: str = "deepseek-flash"
+    timeout_seconds: float = 25.0
+    ai_timeout_seconds: float = 90.0
+
+
+@dataclass
 class Settings:
     timezone: str = "Asia/Hong_Kong"
     provider_order_quote: list[str] = field(
@@ -120,6 +129,9 @@ class Settings:
     push: PushConfig = field(default_factory=PushConfig)
     top_volume: TopVolumeConfig = field(default_factory=TopVolumeConfig)
     ah_volume: AHVolumeConfig = field(default_factory=AHVolumeConfig)
+    transmission_live: TransmissionLiveConfig = field(
+        default_factory=TransmissionLiveConfig
+    )
     notifications: dict[str, dict[str, Any]] = field(default_factory=dict)
     docs_dir: str = "docs"
     state_file: str = "docs/data/state.json"
@@ -199,6 +211,7 @@ def load_settings(path: str | Path) -> Settings:
     push_raw = raw.get("push") or {}
     top_volume_raw = raw.get("top_volume") or {}
     ah_volume_raw = raw.get("ah_volume") or {}
+    transmission_live_raw = raw.get("transmission_live") or {}
     bars = BarsConfig(
         interval=str(bars_raw.get("interval", "5m")),
         lookback_days=int(bars_raw.get("lookback_days", 10)),
@@ -240,6 +253,15 @@ def load_settings(path: str | Path) -> Settings:
         top_n=int(ah_volume_raw.get("top_n", 10)),
         timeout_seconds=float(ah_volume_raw.get("timeout_seconds", 15.0)),
     )
+    transmission_live = TransmissionLiveConfig(
+        enabled=bool(transmission_live_raw.get("enabled", False)),
+        ai_enabled=bool(transmission_live_raw.get("ai_enabled", True)),
+        ai_model=str(transmission_live_raw.get("ai_model", "deepseek-flash")),
+        timeout_seconds=float(transmission_live_raw.get("timeout_seconds", 25.0)),
+        ai_timeout_seconds=float(
+            transmission_live_raw.get("ai_timeout_seconds", 90.0)
+        ),
+    )
     return Settings(
         timezone=str(raw.get("timezone", "Asia/Hong_Kong")),
         provider_order_quote=[str(p) for p in (raw.get("provider_order_quote") or ["ths", "sina", "tencent", "yahoo"])],
@@ -251,6 +273,7 @@ def load_settings(path: str | Path) -> Settings:
         push=push,
         top_volume=top_volume,
         ah_volume=ah_volume,
+        transmission_live=transmission_live,
         notifications={
             str(k): dict(v or {}) for k, v in (raw.get("notifications") or {}).items()
         },

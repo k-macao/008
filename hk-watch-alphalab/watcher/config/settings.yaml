@@ -72,6 +72,14 @@ ah_volume:
   top_n: 10
   timeout_seconds: 15
 
+# 跨市场传导：真实源数据匹配 + DeepSeek AI 分析（每次推送时刷新）
+transmission_live:
+  enabled: true
+  ai_enabled: true
+  ai_model: "deepseek-flash"
+  timeout_seconds: 25
+  ai_timeout_seconds: 90
+
 # 分级通知：优先级越高的通道收越少的消息
 notifications:
   pushplus:

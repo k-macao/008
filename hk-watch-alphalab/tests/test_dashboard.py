@@ -27,6 +27,9 @@ def test_dashboard_writes_dos_assets_and_sanitizes_nan(tmp_path):
     assert "跨市场传导" in transmission
     assert "VIX" in transmission and "英伟达" in transmission
     assert transmission.count('class="case"') == 20
+    assert "transmission.js" in transmission
+    live_js = (tmp_path / "docs" / "assets" / "transmission.js").read_text(encoding="utf-8")
+    assert "transmission_live.json" in live_js
     assert "scanlines" in style and "blink" in style
     assert "data/latest.json" in app and "DO S" not in app
     state_path = builder.write_state({"push": {"sent": {}}, "last_cycle_at": payload["generated_at"]})
