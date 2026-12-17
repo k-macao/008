@@ -347,6 +347,46 @@ body { overflow-x: hidden; }
 a { color: var(--cyan); text-decoration: none; border-bottom: 1px dotted var(--cyan-dim); }
 a:hover { color: var(--amber); border-color: var(--amber); }
 
+.topbar .nav-link {
+  color: var(--cyan);
+  border: 1px solid var(--cyan-dim);
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+.topbar .nav-link:hover { color: var(--amber); border-color: var(--amber); }
+
+.transmission { max-width: 1180px; margin: 18px auto 0; display: grid; gap: 14px; }
+.transmission-intro { color: var(--dim); font-size: 0.82rem; line-height: 1.75; margin: 6px 0 0; }
+.transmission h1 { color: var(--cyan); font-size: clamp(1.25rem, 3vw, 1.7rem); letter-spacing: 0.12em; margin: 5px 0 0; }
+.focus-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 10px; }
+.focus-card {
+  border: 1px dashed var(--cyan-dim);
+  background: rgba(0, 18, 42, 0.72);
+  padding: 12px;
+}
+.focus-card h2 { color: var(--amber); font-size: 0.98rem; line-height: 1.55; margin: 0 0 8px; }
+.focus-card p { color: var(--ink); font-size: 0.8rem; line-height: 1.75; margin: 6px 0; }
+.focus-card ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink); font-size: 0.8rem; line-height: 1.75; }
+.focus-card li { margin: 3px 0; }
+.case-list { display: grid; gap: 7px; margin-top: 9px; }
+.category-title { color: var(--amber); font-size: 0.82rem; letter-spacing: 0.04em; margin: 11px 0 2px; }
+.case {
+  border: 1px dashed #135066;
+  background: rgba(0, 10, 28, 0.66);
+  padding: 7px 10px;
+}
+.case[open] { border-color: var(--cyan-dim); background: rgba(0, 22, 46, 0.84); }
+.case summary { cursor: pointer; color: var(--ink); font-size: 0.79rem; line-height: 1.6; }
+.case summary:hover { color: var(--amber); }
+.case-no { color: var(--cyan); margin-right: 8px; }
+.case-logic { color: var(--dim); font-size: 0.76rem; line-height: 1.75; padding: 8px 0 2px 24px; }
+.case-logic b { color: var(--amber); font-weight: 400; }
+.tips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 10px; }
+.tips-grid div { border-left: 2px solid var(--cyan-dim); padding-left: 10px; color: var(--dim); font-size: 0.78rem; line-height: 1.75; }
+.tips-grid strong { color: var(--cyan); font-weight: 400; display: block; margin-bottom: 3px; }
+
 @keyframes blink { 50% { opacity: 0; } }
 
 @media (max-width: 940px) {
