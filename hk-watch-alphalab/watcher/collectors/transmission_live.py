@@ -662,8 +662,9 @@ def generate_ai_analysis(
             },
             {"role": "user", "content": prompt},
         ],
+        "thinking": {"type": "disabled"},
         "temperature": 0.2,
-        "max_tokens": 2500,
+        "max_tokens": 4000,
         "stream": False,
     }
     try:
