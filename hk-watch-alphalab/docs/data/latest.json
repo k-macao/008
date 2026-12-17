@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-17T14:58:25.795446+08:00",
-  "now_hkt": "2026-12-17T14:58:25.795446+08:00",
-  "session": "CONTINUOUS_PM",
-  "session_label": "午盘连续交易",
-  "market_open": true,
+  "generated_at": "2026-12-17T22:10:49.408004+08:00",
+  "now_hkt": "2026-12-17T22:10:49.408004+08:00",
+  "session": "CLOSED",
+  "session_label": "休市",
+  "market_open": false,
   "watchlist_version": "2026.12.16-v1",
   "rules_version": "2026.12.15-v1",
   "rules_generated_by": "manual-baseline",
@@ -64,11 +64,11 @@
     "stale": false,
     "no_heartbeat": false,
     "jump": false,
-    "delay_seconds": 0.795446,
+    "delay_seconds": 21693.408004,
     "heartbeat_age_seconds": 0.0,
-    "reason": "行情正常",
+    "reason": "非交易时段，不判定行情延迟",
     "source": "sina",
-    "market_open": true,
+    "market_open": false,
     "events": [],
     "by_symbol": {
       "07709.HK": {
@@ -77,9 +77,9 @@
         "stale": false,
         "no_heartbeat": false,
         "jump": false,
-        "delay_seconds": 0.795446,
+        "delay_seconds": 21693.408004,
         "heartbeat_age_seconds": 0.0,
-        "reason": "行情正常",
+        "reason": "非交易时段，不判定行情延迟",
         "source": "sina"
       }
     }
@@ -92,54 +92,54 @@
       "currency": "HKD",
       "leverage": 2.0,
       "benchmark": "KRX:000660",
-      "session": "CONTINUOUS_PM",
-      "session_label": "午盘连续交易",
+      "session": "CLOSED",
+      "session_label": "休市",
       "quote": {
-        "price": 14.79,
-        "change": 0.97,
-        "change_pct": 7.019,
+        "price": 14.71,
+        "change": 0.89,
+        "change_pct": 6.44,
         "open": 14.56,
         "high": 14.94,
         "low": 14.51,
         "prev_close": 13.82,
-        "volume": 119855528.0,
-        "turnover": 1769776772.04,
-        "timestamp": "2026-12-17T14:58:25+08:00",
+        "volume": 130120431.0,
+        "turnover": 1920922533.98,
+        "timestamp": "2026-12-17T16:09:16+08:00",
         "source": "sina",
         "name": "ＸＬ二南方海力士",
         "currency": "HKD"
       },
       "metrics": {
-        "close": 14.779999732971191,
-        "open": 14.779999732971191,
-        "high": 14.779999732971191,
-        "low": 14.779999732971191,
-        "volume": 0.0,
-        "turnover": 0.0,
-        "day_vwap": 14.786657585131177,
-        "vwap_deviation_pct": -0.04502607923159152,
-        "atr14": 0.06428568703787667,
-        "atr_norm_move": 0.15555918187424633,
-        "ret_1m_pct": -0.0676147999163601,
-        "ret_5m_pct": -0.13513822639132922,
-        "ret_15m_pct": -0.26990528121938473,
-        "ret_30m_pct": -0.33715570459941224,
-        "session_ret_pct": 0.1354979930841882,
-        "volume_5m": 118039728.0,
-        "baseline_volume_5m": 1306560.0,
-        "volume_ratio_5m": 90.3439015429831,
-        "volume_20m": 121769428.0,
-        "baseline_volume_20m": 5755276.0,
-        "volume_ratio_20m": 21.157878093074945,
+        "close": 14.729999542236328,
+        "open": 14.720000267028809,
+        "high": 14.739999771118164,
+        "low": 14.699999809265137,
+        "volume": 1360100.0,
+        "turnover": 20034272.37739563,
+        "day_vwap": 14.782132537454693,
+        "vwap_deviation_pct": -0.3526757393513491,
+        "atr14": 0.030714239392961775,
+        "atr_norm_move": 1.3023263034862393,
+        "ret_1m_pct": 0.13595855905841336,
+        "ret_5m_pct": 0.13595855905841336,
+        "ret_15m_pct": 0.13595855905841336,
+        "ret_30m_pct": 0.0,
+        "session_ret_pct": -0.20325668143827968,
+        "volume_5m": 1360100.0,
+        "baseline_volume_5m": 1368549.2,
+        "volume_ratio_5m": 0.9938261627714956,
+        "volume_20m": 4269802.0,
+        "baseline_volume_20m": 4536550.4,
+        "volume_ratio_20m": 0.9412001683040928,
         "benchmark_close": 1224000.0,
         "benchmark_15m_ret_pct": 0.0,
         "benchmark_5m_ret_pct": 0.0,
-        "benchmark_stale_seconds": 2609.0,
-        "spread_vs_expected_2x_pct": -0.26990528121938473
+        "benchmark_stale_seconds": 6900.0,
+        "spread_vs_expected_2x_pct": 0.13595855905841336
       },
-      "metrics_timestamp": "2026-12-17T14:43:29+08:00",
+      "metrics_timestamp": "2026-12-17T15:55:00+08:00",
       "metrics_session": "CONTINUOUS_PM",
-      "last_bar_timestamp": "2026-12-17T14:43:29+08:00",
+      "last_bar_timestamp": "2026-12-17T15:55:00+08:00",
       "sparkline": [
         {
           "t": "2026-12-17T09:30:00+08:00",
@@ -343,11 +343,67 @@
         },
         {
           "t": "2026-12-17T14:40:00+08:00",
-          "c": 14.789999961853027
+          "c": 14.8100004196167
         },
         {
-          "t": "2026-12-17T14:43:29+08:00",
+          "t": "2026-12-17T14:45:00+08:00",
+          "c": 14.800000190734863
+        },
+        {
+          "t": "2026-12-17T14:50:00+08:00",
+          "c": 14.800000190734863
+        },
+        {
+          "t": "2026-12-17T14:55:00+08:00",
           "c": 14.779999732971191
+        },
+        {
+          "t": "2026-12-17T15:00:00+08:00",
+          "c": 14.729999542236328
+        },
+        {
+          "t": "2026-12-17T15:05:00+08:00",
+          "c": 14.760000228881836
+        },
+        {
+          "t": "2026-12-17T15:10:00+08:00",
+          "c": 14.720000267028809
+        },
+        {
+          "t": "2026-12-17T15:15:00+08:00",
+          "c": 14.739999771118164
+        },
+        {
+          "t": "2026-12-17T15:20:00+08:00",
+          "c": 14.720000267028809
+        },
+        {
+          "t": "2026-12-17T15:25:00+08:00",
+          "c": 14.729999542236328
+        },
+        {
+          "t": "2026-12-17T15:30:00+08:00",
+          "c": 14.710000038146973
+        },
+        {
+          "t": "2026-12-17T15:35:00+08:00",
+          "c": 14.710000038146973
+        },
+        {
+          "t": "2026-12-17T15:40:00+08:00",
+          "c": 14.710000038146973
+        },
+        {
+          "t": "2026-12-17T15:45:00+08:00",
+          "c": 14.699999809265137
+        },
+        {
+          "t": "2026-12-17T15:50:00+08:00",
+          "c": 14.710000038146973
+        },
+        {
+          "t": "2026-12-17T15:55:00+08:00",
+          "c": 14.729999542236328
         }
       ],
       "benchmark_quote": {
@@ -365,8 +421,8 @@
       "code": "KRX:000660",
       "name": "SK海力士",
       "currency": "KRW",
-      "session": "CONTINUOUS_PM",
-      "session_label": "午盘连续交易",
+      "session": "CLOSED",
+      "session_label": "休市",
       "quote": {
         "price": 1224000.0,
         "change": 48000.0,
@@ -375,7 +431,7 @@
         "high": 1244000.0,
         "low": 1208000.0,
         "prev_close": 1176000.0,
-        "volume": 2567227.0,
+        "volume": 2567326.0,
         "turnover": 0.0,
         "timestamp": "2026-12-17T14:30:16+08:00",
         "source": "tencent",
@@ -569,7 +625,7 @@
     "sent_today": [
       "13:15"
     ],
-    "next_slot": "15:45",
+    "next_slot": "12-18 10:15",
     "last_summary_at": "2026-12-17T13:23:55.867033+08:00",
     "last_result": "pushplus:OK(accepted data=189aaa853dad4531962d7e2ff08f97b1)"
   },
