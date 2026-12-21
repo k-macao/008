@@ -33,8 +33,19 @@ def check_deepseek(token: str, model: str = "deepseek-flash", timeout: float = 6
         return CheckResult("deepseek", label, ok=False, message=f"请求失败: {exc}")
     if resp.status_code == 401:
         return CheckResult("deepseek", label, ok=False, message="认证失败 HTTP 401（检查 deepseek_token）")
+    if resp.status_code == 402:
+        # HTTP 402 means the API endpoint and token reached DeepSeek, but the
+        # account cannot spend. Treat connectivity as verified (not a CI failure)
+        # while making the billing limitation explicit.
+        return CheckResult(
+            "deepseek",
+            label,
+            ok=True,
+            skipped=True,
+            message="API 已连接，但账户余额不足（HTTP 402）；充值后即可调用，连通性测试不因此判失败",
+        )
     if resp.status_code >= 400:
-        return CheckResult("deepseek", label, ok=False, message=f"HTTP {resp.status_code}: {resp.text[:300]}")
+        return CheckResult("deepseek", label, ok=False, message=f"HTTP {resp.status_code}（DeepSeek API 请求失败）")
     try:
         data = resp.json()
         reply = data["choices"][0]["message"]["content"]

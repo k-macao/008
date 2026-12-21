@@ -690,11 +690,17 @@ def generate_ai_analysis(
                 json=payload,
             )
             if response.status_code >= 400:
-                return {
-                    "model": model,
-                    "text": "",
-                    "error": f"DeepSeek HTTP {response.status_code}: {response.text[:300]}",
-                }
+                if response.status_code == 402:
+                    error = "DeepSeek 账户余额不足（HTTP 402），AI 分析暂不可用；请充值或更换 API Key。"
+                elif response.status_code == 401:
+                    error = "DeepSeek API Key 无效或未获授权（HTTP 401），请检查密钥配置。"
+                elif response.status_code == 429:
+                    error = "DeepSeek API 调用频率或额度受限（HTTP 429），请稍后重试或检查账户额度。"
+                elif response.status_code >= 500:
+                    error = f"DeepSeek 服务暂不可用（HTTP {response.status_code}），请稍后重试。"
+                else:
+                    error = f"DeepSeek API 请求失败（HTTP {response.status_code}），AI 分析暂不可用。"
+                return {"model": model, "text": "", "error": error}
             data = response.json()
         text = str(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
         if not text:

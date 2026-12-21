@@ -35,6 +35,22 @@ def test_deepseek_api_success(monkeypatch):
     assert result.ok and "pong" in result.message
 
 
+def test_deepseek_insufficient_balance_is_reachable_not_connectivity_failure(monkeypatch):
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda *a, **kw: httpx.Response(
+            402,
+            json={"error": {"code": "insufficient_balance_error", "message": "Insufficient Balance"}},
+        ),
+    )
+    result = check_deepseek("secret")
+    assert result.ok and result.skipped
+    assert "余额不足" in result.message
+    assert "连通性测试不因此判失败" in result.message
+    assert "Insufficient Balance" not in result.message
+
+
 def test_ths_refresh_token_exchange(monkeypatch):
     def fake_post(url, headers, timeout):
         assert url.endswith("/get_access_token")

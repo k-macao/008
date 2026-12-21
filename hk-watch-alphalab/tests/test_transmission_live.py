@@ -113,6 +113,32 @@ def test_ai_request_uses_deepseek_api(monkeypatch):
     assert "deepseek-flash" in seen["body"]
 
 
+def test_ai_insufficient_balance_error_is_clean_and_actionable(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-key")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            402,
+            json={
+                "error": {
+                    "message": "Insufficient Balance (request_id: secret-request-id)",
+                    "type": "insufficient_balance_error",
+                    "code": "insufficient_balance_error",
+                }
+            },
+        )
+
+    result = generate_ai_analysis(
+        {"indicators": {}, "cases": [], "errors": []},
+        transport=httpx.MockTransport(handler),
+        now=NOW,
+    )
+    assert result["text"] == ""
+    assert result["error"] == "DeepSeek 账户余额不足（HTTP 402），AI 分析暂不可用；请充值或更换 API Key。"
+    assert "request_id" not in result["error"]
+    assert "{" not in result["error"]
+
+
 def test_yahoo_1d_change_uses_daily_closes_not_bad_meta():
     parsed = _parse_yahoo_chart(
         {
