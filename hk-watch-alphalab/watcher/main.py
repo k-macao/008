@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from watcher.collectors.hk_feed import FeedError, HKFeed
+from watcher.collectors.investment_council import build_investment_council
 from watcher.collectors.hk_market import (
     AH_SORT_LABEL,
     AH_UNIVERSE_LABEL,
@@ -1043,6 +1044,14 @@ def _build_summary_message(payload: dict[str, Any], settings: Settings) -> Notif
             f"style='color:#5dff5d'>打开 DOS 看板 →</a></div>"
         )
         lines.append(f"看板: {page_url}")
+        council = payload.get("investment_council") or {}
+        if council:
+            council_url = f"{page_url.rstrip('/')}/discussion.html"
+            html.append(
+                f"<div style='margin-top:6px'><a href='{html_escape(council_url)}' "
+                f"style='color:#23f0ff'>查看七席投票理由 →</a></div>"
+            )
+            lines.append(f"七席风格讨论与投票理由: {council_url}")
     html.append(
         f"<div style='color:#7d91b3;font-size:11px;margin-top:8px'>{html_escape(DISCLAIMER)}</div>"
     )
@@ -1460,6 +1469,11 @@ def run_cycle(
                 }
                 log.warning("transmission live fetch failed: %s", exc)
         will_push = push_enabled and (force or due_slot)
+        if will_push:
+            # 七席规则投票只读取本周期已经抓取完成的行情/榜单/传导数据。
+            payload["investment_council"] = build_investment_council(
+                payload, now=now_hkt
+            )
 
         def _persist_payload() -> None:
             """把本周期数据写入看板文件落盘（latest.json / state.json / transmission_live.json）。"""
@@ -1472,6 +1486,19 @@ def run_cycle(
                 live_path.write_text(
                     json.dumps(
                         to_jsonable(payload["transmission_live"]),
+                        ensure_ascii=False,
+                        indent=2,
+                        allow_nan=False,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+            if payload.get("investment_council"):
+                council_path = docs_path / "data" / "investment_council.json"
+                council_path.parent.mkdir(parents=True, exist_ok=True)
+                council_path.write_text(
+                    json.dumps(
+                        to_jsonable(payload["investment_council"]),
                         ensure_ascii=False,
                         indent=2,
                         allow_nan=False,

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#02030a">
+  <meta name="author" content="章鱼 AI">
+  <title>七席风格讨论 · 章鱼 AI</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="crt">
+  <div class="scanlines" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="brand">章鱼 AI</div>
+    <a class="nav-link" href="index.html">← 返回看板</a>
+    <a class="nav-link" href="transmission.html">跨市场传导</a>
+  </header>
+
+  <main class="transmission">
+    <section class="panel">
+      <div class="panel-title">[ 七席风格讨论 ]<span class="meta" id="council-time">等待数据</span></div>
+      <h1>基于同一份数据的独立投票</h1>
+      <p class="transmission-intro">
+        七个风格席位使用本周期已落盘的行情、成交榜、A+H 排行及跨市场指标，分别投出偏积极、中性观察、偏谨慎或弃权，并列出可核对的理由。
+        这是一套固定规则的风格模拟，不是本人参与或实时观点；缺少某一风格所需的数据时，该席位应当弃权。
+      </p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">[ 本轮结果 ]<span class="meta">不构成买卖指令</span></div>
+      <div id="council-result" class="council-result"><div class="empty">等待本轮推送数据生成讨论结果。</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">[ 独立席位与投票理由 ]<span class="meta" id="vote-count">--</span></div>
+      <div id="council-votes" class="council-grid"><div class="empty">数据尚未生成</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">[ 讨论规则 ]<span class="meta">可复核 · 可弃权</span></div>
+      <ol id="council-protocol" class="council-protocol">
+        <li>使用同一时间点的数据快照，避免各席位引用不同日期或不同口径。</li>
+        <li>每席独立依照对应风格作判断，一人一票；缺少必要证据时弃权，不以猜测补齐。</li>
+        <li>至少 3 张有效票才达到讨论门槛；同一方向须获有效票的三分之二才形成合议方向，否则标记为分歧。</li>
+        <li>本栏目讨论市场环境，不代替个人风险承受能力评估，也不构成买卖建议。</li>
+      </ol>
+      <div class="council-disclaimer" id="council-disclaimer"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>基于公开数据与用户提供的风格描述 · 规则模拟 · 不代表相关人士观点</span>
+    <span>作者：章鱼 AI</span>
+  </footer>
+  <div class="blink-cursor" aria-hidden="true">█</div>
+</div>
+<noscript><div class="noscript">THIS PAGE NEEDS JAVASCRIPT. 请启用 JavaScript 查看讨论结果。</div></noscript>
+<script src="assets/discussion.js"></script>
+</body>
+</html>

@@ -407,7 +407,35 @@ a:hover { color: var(--amber); border-color: var(--amber); }
 .transmission-live .live-case-data { color: var(--dim); font-size: 0.72rem; margin-top: 2px; }
 .transmission-live .live-case-no { color: var(--cyan); margin-right: 6px; }
 
-@keyframes blink { 50% { opacity: 0; } }
+.council-result { display: grid; gap: 8px; }
+.council-decision {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px;
+  padding: 10px 12px; border-left: 3px solid var(--amber);
+  background: rgba(0, 30, 50, 0.48);
+}
+.council-decision-label { color: var(--dim); font-size: 0.76rem; }
+.council-decision strong { color: var(--amber); font-size: 1.08rem; }
+.council-counts { display: flex; flex-wrap: wrap; gap: 7px; }
+.vote-pill { display: inline-block; border: 1px solid currentColor; padding: 2px 8px; font-size: 0.76rem; white-space: nowrap; }
+.vote-pill.bullish { color: var(--up); }
+.vote-pill.neutral { color: var(--cyan); }
+.vote-pill.cautious { color: var(--amber); }
+.vote-pill.abstain { color: var(--dim); }
+.council-coverage, .council-quality { color: var(--dim); font-size: 0.75rem; line-height: 1.7; }
+.council-coverage b { color: var(--ink); font-weight: 400; }
+.council-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+.council-vote { border: 1px dashed #135066; background: rgba(0, 10, 28, 0.66); padding: 11px; min-width: 0; }
+.council-vote-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.council-vote h2 { color: var(--amber); font-size: 0.98rem; margin: 0; }
+.council-style { color: var(--dim); font-size: 0.72rem; margin-top: 3px; }
+.council-reason { color: var(--ink); font-size: 0.8rem; line-height: 1.7; margin: 10px 0 6px; }
+.council-evidence { color: var(--dim); font-size: 0.74rem; line-height: 1.65; margin: 0; padding-left: 17px; }
+.council-evidence li { margin: 3px 0; }
+.council-protocol { color: var(--ink); font-size: 0.8rem; line-height: 1.8; margin: 4px 0 10px; padding-left: 22px; }
+.council-protocol li { margin: 4px 0; }
+.council-disclaimer { border-top: 1px dotted #135066; color: var(--dim); font-size: 0.74rem; line-height: 1.7; padding-top: 8px; }
+
+@keyframes blink { 50% { opacity: 0; }
 
 @media (max-width: 940px) {
   .grid { grid-template-columns: 1fr; }

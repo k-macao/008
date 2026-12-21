@@ -454,6 +454,9 @@ def test_push_sends_only_after_dashboard_data_is_refreshed(monkeypatch, tmp_path
             at_notify["live_exists"] = (
                 docs / "data" / "transmission_live.json"
             ).exists()
+            at_notify["council"] = json.loads(
+                (docs / "data" / "investment_council.json").read_text(encoding="utf-8")
+            )
             at_notify["message_text"] = message.text
             return NotificationBatch([NotificationResult("pushplus", True, "ok")])
 
@@ -490,6 +493,10 @@ def test_push_sends_only_after_dashboard_data_is_refreshed(monkeypatch, tmp_path
     assert latest["ah_top_volume"]["rows"][0]["h_code"] == "00939.HK"
     assert latest["transmission_live"]["cases"][0]["no"] == "01"
     assert at_notify["live_exists"] is True
+    assert at_notify["council"]["as_of"] == NOW.isoformat()
+    assert len(at_notify["council"]["votes"]) == 7
+    assert "七席风格讨论与投票理由" in at_notify["message_text"]
+    assert payload["investment_council"]["decision"] == at_notify["council"]["decision"]
     assert "106.000" in at_notify["message_text"]
     # 每日 4 次推送：页面数据里的推送计划应为 4 个时段。
     assert payload["push"]["slots"] == ["10:15", "13:15", "14:30", "15:45"]
