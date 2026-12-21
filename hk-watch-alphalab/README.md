@@ -111,8 +111,8 @@ python -m pytest -q                         # 离线测试
   - `REFRESH_TOKEN` 或 `ths_token`（可选；有效的 iFinD refresh_token，工作流优先使用前者，过期时自动回退）
   - `deepseek_token`（可选但推荐；用于跨市场传导的 AI 分析，工作流会映射为 `DEEPSEEK_API_KEY`；缺失时仍会推送实时数据，但 AI 部分显示未配置）
 - `workflow_dispatch` 可手动触发：
-  - `force_summary=true`：立即发送一次汇总（验证推送；同样先更新数据再推送，不会改变每天 4 次的时间表状态）；
-  - `no_push=true`：只更新页面不推送。
+  - `force_summary=true`（手动运行默认勾选）：手动运行 yml 时先刷新并落盘数据、再自动推送一次汇总（不会改变每天 4 次的时间表状态）；取消勾选则只刷新页面不推送；
+  - `no_push=true`：只更新页面数据、绝不推送（与 `force_summary` 同时设置时以 `no_push` 为准）。
 - 页面：https://k-macao.github.io/008/ （首次启用 Pages 后生效；数据文件在 `hk-watch-alphalab/docs/data/`）。
 - 新栏目：https://k-macao.github.io/008/transmission.html （跨市场传导：20 个案例，VIX 与英伟达单独拆解，顶部看板可进入；页面顶部显示实时数据匹配与 AI 分析）。
 - 每次工作流提交 docs 时不会再次触发自己；初始手动提交用 `[skip ci]` 避免旧测试工作流被无关改动触发。
@@ -234,7 +234,7 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 
 ## 6. 测试覆盖
 
-`python -m pytest -q`（100 项：99 passed, 1 skipped）覆盖：
+`python -m pytest -q`（103 项：102 passed, 1 skipped）覆盖：
 - 时段边界、周末/节假日/时区转换、竞价隔离；
 - 指标因果性：追加未来 bars、篡改未来价格、基准未来数据不能改变早期快照；
 - 竞价 bar 不污染 VWAP/ATR/量比；
