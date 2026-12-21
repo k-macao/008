@@ -16,13 +16,13 @@
   },
   "health_guards": {
     "07709.HK": {
-      "last_data_ts": "2026-12-21T15:00:08+08:00",
-      "last_observation_wall": "2026-12-21T15:00:07.550152+08:00",
-      "last_price": 15.39,
-      "last_price_ts": "2026-12-21T15:00:07.550152+08:00",
+      "last_data_ts": "2026-12-21T16:08:09+08:00",
+      "last_observation_wall": "2026-12-21T22:50:41.412380+08:00",
+      "last_price": 15.31,
+      "last_price_ts": "2026-12-21T22:50:41.412380+08:00",
       "was_paused": false,
       "source": "sina"
     }
   },
-  "last_cycle_at": "2026-12-21T15:00:07.550152+08:00"
+  "last_cycle_at": "2026-12-21T22:50:41.412380+08:00"
 }

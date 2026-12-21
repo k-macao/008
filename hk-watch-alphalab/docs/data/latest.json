@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-21T15:00:07.550152+08:00",
-  "now_hkt": "2026-12-21T15:00:07.550152+08:00",
-  "session": "CONTINUOUS_PM",
-  "session_label": "午盘连续交易",
-  "market_open": true,
+  "generated_at": "2026-12-21T22:50:41.412380+08:00",
+  "now_hkt": "2026-12-21T22:50:41.412380+08:00",
+  "session": "CLOSED",
+  "session_label": "休市",
+  "market_open": false,
   "watchlist_version": "2026.12.16-v1",
   "rules_version": "2026.12.15-v1",
   "rules_generated_by": "manual-baseline",
@@ -64,11 +64,11 @@
     "stale": false,
     "no_heartbeat": false,
     "jump": false,
-    "delay_seconds": -0.449848,
+    "delay_seconds": 24152.41238,
     "heartbeat_age_seconds": 0.0,
-    "reason": "行情正常",
+    "reason": "非交易时段，不判定行情延迟",
     "source": "sina",
-    "market_open": true,
+    "market_open": false,
     "events": [],
     "by_symbol": {
       "07709.HK": {
@@ -77,9 +77,9 @@
         "stale": false,
         "no_heartbeat": false,
         "jump": false,
-        "delay_seconds": -0.449848,
+        "delay_seconds": 24152.41238,
         "heartbeat_age_seconds": 0.0,
-        "reason": "行情正常",
+        "reason": "非交易时段，不判定行情延迟",
         "source": "sina"
       }
     }
@@ -92,54 +92,54 @@
       "currency": "HKD",
       "leverage": 2.0,
       "benchmark": "KRX:000660",
-      "session": "CONTINUOUS_PM",
-      "session_label": "午盘连续交易",
+      "session": "CLOSED",
+      "session_label": "休市",
       "quote": {
-        "price": 15.39,
-        "change": 0.79,
-        "change_pct": 5.411,
+        "price": 15.31,
+        "change": 0.71,
+        "change_pct": 4.863,
         "open": 14.59,
         "high": 15.67,
         "low": 14.43,
         "prev_close": 14.6,
-        "volume": 99805281.0,
-        "turnover": 1512277070.01,
-        "timestamp": "2026-12-21T15:00:08+08:00",
+        "volume": 109305990.0,
+        "turnover": 1658023853.16,
+        "timestamp": "2026-12-21T16:08:09+08:00",
         "source": "sina",
         "name": "ＸＬ二南方海力士",
         "currency": "HKD"
       },
       "metrics": {
-        "close": 15.369999885559082,
-        "open": 15.369999885559082,
-        "high": 15.369999885559082,
-        "low": 15.369999885559082,
-        "volume": 0.0,
-        "turnover": 0.0,
-        "day_vwap": 15.350226046554189,
-        "vwap_deviation_pct": 0.128817901084477,
-        "atr14": 0.09714283261980329,
-        "atr_norm_move": 0.20587729995098394,
-        "ret_1m_pct": 0.13028992568298037,
-        "ret_5m_pct": 0.13028992568298037,
+        "close": 15.300000190734863,
+        "open": 15.279999732971191,
+        "high": 15.3100004196167,
+        "low": 15.270000457763672,
+        "volume": 970000.0,
+        "turnover": 14841000.185012817,
+        "day_vwap": 15.263852480866536,
+        "vwap_deviation_pct": 0.23681904626395855,
+        "atr14": 0.04357140404837472,
+        "atr_norm_move": 0.9180324280718102,
+        "ret_1m_pct": 0.13089305047901956,
+        "ret_5m_pct": 0.13089305047901956,
         "ret_15m_pct": 0.0,
-        "ret_30m_pct": -0.2595714617073419,
-        "session_ret_pct": 5.999999210752294,
-        "volume_5m": 0.0,
-        "baseline_volume_5m": 633122.0,
-        "volume_ratio_5m": 0.0,
-        "volume_20m": 1570208.0,
-        "baseline_volume_20m": 4108238.6,
-        "volume_ratio_20m": 0.38220954352553915,
+        "ret_30m_pct": -0.5847963000659595,
+        "session_ret_pct": 5.517242694723201,
+        "volume_5m": 970000.0,
+        "baseline_volume_5m": 1293788.8,
+        "volume_ratio_5m": 0.7497359692710278,
+        "volume_20m": 4124400.0,
+        "baseline_volume_20m": 4425930.4,
+        "volume_ratio_20m": 0.9318718613379008,
         "benchmark_close": 1247000.0,
         "benchmark_15m_ret_pct": 0.0,
         "benchmark_5m_ret_pct": 0.0,
-        "benchmark_stale_seconds": 2704.0,
+        "benchmark_stale_seconds": 6900.0,
         "spread_vs_expected_2x_pct": 0.0
       },
-      "metrics_timestamp": "2026-12-21T14:45:04+08:00",
+      "metrics_timestamp": "2026-12-21T15:55:00+08:00",
       "metrics_session": "CONTINUOUS_PM",
-      "last_bar_timestamp": "2026-12-21T14:45:04+08:00",
+      "last_bar_timestamp": "2026-12-21T15:55:00+08:00",
       "sparkline": [
         {
           "t": "2026-12-21T09:30:00+08:00",
@@ -346,8 +346,64 @@
           "c": 15.350000381469727
         },
         {
-          "t": "2026-12-21T14:45:04+08:00",
-          "c": 15.369999885559082
+          "t": "2026-12-21T14:45:00+08:00",
+          "c": 15.380000114440918
+        },
+        {
+          "t": "2026-12-21T14:50:00+08:00",
+          "c": 15.399999618530273
+        },
+        {
+          "t": "2026-12-21T14:55:00+08:00",
+          "c": 15.399999618530273
+        },
+        {
+          "t": "2026-12-21T15:00:00+08:00",
+          "c": 15.390000343322754
+        },
+        {
+          "t": "2026-12-21T15:05:00+08:00",
+          "c": 15.380000114440918
+        },
+        {
+          "t": "2026-12-21T15:10:00+08:00",
+          "c": 15.359999656677246
+        },
+        {
+          "t": "2026-12-21T15:15:00+08:00",
+          "c": 15.350000381469727
+        },
+        {
+          "t": "2026-12-21T15:20:00+08:00",
+          "c": 15.350000381469727
+        },
+        {
+          "t": "2026-12-21T15:25:00+08:00",
+          "c": 15.390000343322754
+        },
+        {
+          "t": "2026-12-21T15:30:00+08:00",
+          "c": 15.359999656677246
+        },
+        {
+          "t": "2026-12-21T15:35:00+08:00",
+          "c": 15.350000381469727
+        },
+        {
+          "t": "2026-12-21T15:40:00+08:00",
+          "c": 15.300000190734863
+        },
+        {
+          "t": "2026-12-21T15:45:00+08:00",
+          "c": 15.300000190734863
+        },
+        {
+          "t": "2026-12-21T15:50:00+08:00",
+          "c": 15.279999732971191
+        },
+        {
+          "t": "2026-12-21T15:55:00+08:00",
+          "c": 15.300000190734863
         }
       ],
       "benchmark_quote": {
@@ -365,8 +421,8 @@
       "code": "KRX:000660",
       "name": "SK海力士",
       "currency": "KRW",
-      "session": "CONTINUOUS_PM",
-      "session_label": "午盘连续交易",
+      "session": "CLOSED",
+      "session_label": "休市",
       "quote": {
         "price": 1247000.0,
         "change": 22000.0,
@@ -375,7 +431,7 @@
         "high": 1260000.0,
         "low": 1202000.0,
         "prev_close": 1225000.0,
-        "volume": 2382289.0,
+        "volume": 2382422.0,
         "turnover": 0.0,
         "timestamp": "2026-12-21T14:30:21+08:00",
         "source": "tencent",
@@ -558,31 +614,17 @@
       ]
     }
   ],
-  "alerts": [
-    {
-      "kind": "RULE",
-      "rule_id": "vol_breakout_vwap",
-      "rule_name": "放量突破日内VWAP且波动率确认",
-      "symbol": "07709.HK",
-      "priority": "HIGH",
-      "timestamp": "2026-12-21T13:00:00+08:00",
-      "message": "07709.HK 放量突破日内VWAP且波动率确认 触发：volume_ratio_20m=17.56 > 2.35, vwap_deviation_pct=2.403 > 1.15, atr_norm_move=3.413 > 1.4",
-      "metrics": {
-        "volume_ratio_20m": 17.55686287253324,
-        "vwap_deviation_pct": 2.4031134508653462,
-        "atr_norm_move": 3.412930101914938
-      }
-    }
-  ],
+  "alerts": [],
   "push": {
     "enabled": true,
     "slots": [
       "10:15",
       "13:15",
+      "14:30",
       "15:45"
     ],
     "sent_today": [],
-    "next_slot": "15:45",
+    "next_slot": "12-22 10:15",
     "last_summary_at": "2026-12-19T08:44:01.939688+08:00",
     "last_result": "pushplus:OK(accepted data=85a8c64ed8c9482780457fbb376d0835)"
   },
