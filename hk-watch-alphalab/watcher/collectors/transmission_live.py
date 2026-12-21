@@ -218,8 +218,8 @@ def _display_indicator(indicator: dict[str, Any], spec: dict[str, Any]) -> str:
         return f"{label} 数据缺失"
     parts = [f"{label} {_format_value(indicator.get('value'), spec)}"]
     for key, name in (
-        ("change_1d_pct", "1D"),
-        ("change_5d_pct", "5D"),
+        ("change_1d_pct", "日变"),
+        ("change_5d_pct", "5日变"),
         ("change_yoy_pct", "同比"),
         ("change_mom_pct", "环比"),
     ):
@@ -543,12 +543,12 @@ def build_transmission_snapshot(
                 "targets": targets,
                 "event": case.get("event"),
                 "note": case.get("note", ""),
-                "data_line": f"驱动：{driver_text} → 港股映射：{target_text}",
+                "data_line": f"外部/宏观指标：{driver_text}；相关港股：{target_text}",
             }
         )
     return {
         "as_of": now.isoformat(),
-        "source_note": "Yahoo Finance / DICJ / HandyBulk / Eastmoney / Sina / Trading Economics",
+        "source_note": "数据来源：Yahoo Finance、澳门博彩监察局、HandyBulk、东方财富、新浪财经及 Trading Economics",
         "indicators": indicators,
         "cases": cases,
         "errors": list(errors or []),
@@ -596,11 +596,12 @@ def _direction_label(value: str | None) -> str:
 
 def build_ai_prompt(snapshot: dict[str, Any], now: datetime) -> str:
     lines = [
-        "你是严谨的港股跨市场传导分析师。请只根据下面给出的真实数据，判断 20 条因果链当前是否被验证，不要编造缺失数据，不要给出个股买卖建议。",
-        f"当前时间: {now.astimezone(HKT).strftime('%Y-%m-%d %H:%M')} HKT",
-        f"数据说明: 股票/指数为最新可得日线（Yahoo Finance）；BDI 来自 HandyBulk 转引；GGR 为澳门 DICJ 月度实际值；CPI 为 Trading Economics 给出的美国最新同比；南向资金为东方财富最新交易日合计净买入。月度/事件类数据存在滞后。",
+        "请为普通港股投资者写一份简洁、易读的市场简报，语气像有经验的财经编辑：直接说观察到什么、这可能意味着什么。只使用下方数据，不补造事实；明确区分数据事实和推断，不给个股买卖建议。",
+        "不要自我介绍，不要提及 AI、模型或生成过程；避免‘综合来看’‘值得注意的是’等套话，也不要重复免责声明。数据不足时直接说明缺什么，不要硬下结论。",
+        f"当前时间：{now.astimezone(HKT).strftime('%Y-%m-%d %H:%M')} HKT",
+        f"数据口径：股票/指数为最新可得日线（Yahoo Finance）；BDI 为 HandyBulk 转引；GGR 为澳门 DICJ 月度实际值；CPI 为 Trading Economics 提供的美国最新同比；南向资金为东方财富最新交易日净买入。月度数据和事件信息可能滞后。",
         "",
-        "【实时数据】",
+        "【本次数据】",
     ]
     indicators = snapshot.get("indicators") or {}
     for case in snapshot.get("cases") or []:
@@ -629,15 +630,15 @@ def build_ai_prompt(snapshot: dict[str, Any], now: datetime) -> str:
         lines.append("")
     lines.extend(
         [
-            "【输出要求】",
-            "请用中文，按以下纯文本格式输出，不要使用 Markdown 表格：",
-            "【总览】",
-            "2-4 句话，概括当前最强/最弱的跨市场传导链、整体风险偏好。",
-            "【逐条研判】",
-            "每个编号一行，格式为：01|验证|不超过50字的理由；状态只能是：验证、部分验证、未验证、数据不足、事件驱动。",
-            "20 条都要给出。",
-            "【风险与数据缺口】",
-            "列出 2-4 点，包括事件类未接入、缺少一致预期、数据滞后或单一代理的限制。",
+            "【写作格式】",
+            "用自然、简洁的中文纯文本，不要 Markdown 表格。先给读者结论，再给证据；少用术语，必须使用时顺手解释。",
+            "【先看结论】",
+            "用 2-3 句讲清今天最明显的变化、它与港股可能的联系，以及结论有多确定。不要泛泛评价‘风险偏好’。",
+            "【逐项观察】",
+            "20 条都要写，每条一行：编号｜状态：具体证据和含义。状态只用‘吻合、部分吻合、暂不吻合、数据不足、事件观察’；理由要引用实际指标方向/数值，不复述标题，不超过 45 个汉字。",
+            "【还需留意】",
+            "只列 1-3 条会影响判断的真实限制（例如数据缺失、数据滞后）；没有重要限制就不要凑数。",
+            "不要输出模板说明、空洞总结、重复结论或‘以上仅供参考’等套话。",
         ]
     )
     return "\n".join(lines)
@@ -658,7 +659,7 @@ def generate_ai_analysis(
             token = value
             break
     if not token:
-        return {"model": model, "text": "", "error": "DEEPSEEK_API_KEY/ deepseek_token 未配置"}
+        return {"model": model, "text": "", "error": "市场研判服务未配置 API Key。"}
     now_hkt = now.astimezone(HKT) if now is not None else datetime.now(HKT)
     prompt = build_ai_prompt(snapshot, now_hkt)
     payload = {
@@ -666,7 +667,7 @@ def generate_ai_analysis(
         "messages": [
             {
                 "role": "system",
-                "content": "你只做基于给定数据的因果链验证，不预测股价，不提供交易指令。",
+                "content": "你是财经编辑。只依据用户提供的数据写市场简报，避免模型口吻和套话；不预测股价，不提供交易指令。",
             },
             {"role": "user", "content": prompt},
         ],
@@ -691,15 +692,15 @@ def generate_ai_analysis(
             )
             if response.status_code >= 400:
                 if response.status_code == 402:
-                    error = "DeepSeek 账户余额不足（HTTP 402），AI 分析暂不可用；请充值或更换 API Key。"
+                    error = "账户余额不足，暂缺本轮市场研判；充值或更换有额度的 API Key 后可恢复。"
                 elif response.status_code == 401:
-                    error = "DeepSeek API Key 无效或未获授权（HTTP 401），请检查密钥配置。"
+                    error = "市场研判服务的密钥无效或未获授权，请检查 API Key 配置。"
                 elif response.status_code == 429:
-                    error = "DeepSeek API 调用频率或额度受限（HTTP 429），请稍后重试或检查账户额度。"
+                    error = "市场研判服务暂时达到调用上限，请稍后重试或检查账户额度。"
                 elif response.status_code >= 500:
-                    error = f"DeepSeek 服务暂不可用（HTTP {response.status_code}），请稍后重试。"
+                    error = f"市场研判服务暂不可用（错误码 {response.status_code}），请稍后重试。"
                 else:
-                    error = f"DeepSeek API 请求失败（HTTP {response.status_code}），AI 分析暂不可用。"
+                    error = f"市场研判暂不可用（服务错误码 {response.status_code}）。"
                 return {"model": model, "text": "", "error": error}
             data = response.json()
         text = str(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()

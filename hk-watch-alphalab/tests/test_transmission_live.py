@@ -55,9 +55,12 @@ def test_ai_prompt_contains_all_cases_and_strict_format():
     snapshot = build_transmission_snapshot(NOW, yahoo={}, specials={})
     prompt = build_ai_prompt(snapshot, NOW)
     assert "01" in prompt and "20" in prompt
-    assert "逐条研判" in prompt
+    assert "逐项观察" in prompt
     assert "数据不足" in prompt
-    assert "不要使用 Markdown 表格" in prompt
+    assert "不要 Markdown 表格" in prompt
+    assert "不要提及 AI、模型或生成过程" in prompt
+    assert "避免‘综合来看’‘值得注意的是’等套话" in prompt
+    assert "吻合、部分吻合、暂不吻合" in prompt
 
 
 def test_special_source_parsers():
@@ -134,7 +137,7 @@ def test_ai_insufficient_balance_error_is_clean_and_actionable(monkeypatch):
         now=NOW,
     )
     assert result["text"] == ""
-    assert result["error"] == "DeepSeek 账户余额不足（HTTP 402），AI 分析暂不可用；请充值或更换 API Key。"
+    assert result["error"] == "账户余额不足，暂缺本轮市场研判；充值或更换有额度的 API Key 后可恢复。"
     assert "request_id" not in result["error"]
     assert "{" not in result["error"]
 

@@ -851,17 +851,16 @@ def _render_transmission_live(
     ai = live.get("ai") if isinstance(live.get("ai"), dict) else {}
     ai_text = str(ai.get("text") or "")
     ai_error = str(ai.get("error") or "")
-    ai_model = str(ai.get("model") or "")
     html_parts: list[str] = [
         "<div style='margin-top:12px;border-top:1px dotted #23f0ff;padding-top:8px'>",
-        "<div style='color:#ffd74a;font-weight:bold'>跨市场传导 · 实时匹配与 AI 分析</div>",
+        "<div style='color:#ffd74a;font-weight:bold'>跨市场传导 · 盘面研判</div>",
         f"<div style='font-size:11px;color:#7d91b3'>数据时间：{html_escape(as_of)} HKT"
         + (f" · {html_escape(source_note)}" if source_note else "")
         + "</div>",
     ]
     text_lines: list[str] = [
         "",
-        "跨市场传导 · 实时匹配与 AI 分析",
+        "跨市场传导 · 盘面研判",
         f"数据时间：{as_of} HKT"
         + (f" · {source_note}" if source_note else ""),
     ]
@@ -872,27 +871,22 @@ def _render_transmission_live(
         text_lines.append(f"数据缺口：{'; '.join(errors)[:240]}")
     if ai_text:
         html_parts.append(
-            f"<div style='margin-top:6px;color:#23f0ff'><b>AI 分析"
-            + (f"（{html_escape(ai_model)}）" if ai_model else "")
-            + "</b></div>"
-        )
-        html_parts.append(
             f"<div style='font-size:11px;line-height:1.7'>"
             + "<br>".join(html_escape(part) for part in ai_text.splitlines())
             + "</div>"
         )
-        text_lines.append("【AI 分析】")
+        text_lines.append("【盘面研判】")
         text_lines.append(ai_text)
     elif ai_error:
         html_parts.append(
-            f"<div style='font-size:11px;color:#ffd74a'>AI 分析暂不可用：{html_escape(ai_error)}</div>"
+            f"<div style='font-size:11px;color:#ffd74a'>本轮研判暂缺：{html_escape(ai_error)}</div>"
         )
-        text_lines.append(f"AI 分析暂不可用：{ai_error}")
+        text_lines.append(f"本轮研判暂缺：{ai_error}")
     if cases:
         html_parts.append(
-            "<div style='margin-top:6px;color:#23f0ff'><b>20 条实时匹配</b></div>"
+            "<div style='margin-top:6px;color:#23f0ff'><b>指标对照（20 项）</b></div>"
         )
-        text_lines.append("【20 条实时匹配】")
+        text_lines.append("【指标对照（20 项）】")
         for case in cases:
             no = str(case.get("no") or "")
             title = str(case.get("title") or "")
