@@ -8,12 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       force_summary:
-        description: "Send a PushPlus/WeChat summary immediately (manual test)"
+        description: "Manual run: refresh data first, then automatically send one WeChat summary (uncheck to only refresh the dashboard)"
         required: false
-        default: false
+        default: true
         type: boolean
       no_push:
-        description: "Update dashboard data only; do not send notifications"
+        description: "Update dashboard data only; do not send notifications (overrides force_summary)"
         required: false
         default: false
         type: boolean
@@ -59,7 +59,10 @@ jobs:
       # push. The push result/sent-slot record is then written back to state.json
       # so later cycles do not re-send. WeChat pushes run 4x/day at the HKT slots in
       # watcher/config/settings.yaml (10:15 / 13:15 / 14:30 / 15:45); the */15 cron
-      # above already covers every slot.
+      # above already covers every slot. Manual workflow_dispatch runs default to
+      # force_summary=true, so running this workflow by hand refreshes the data and
+      # then automatically sends exactly one summary (unless no_push is also set);
+      # scheduled runs are unchanged and only push at the four daily slots.
       - name: Refresh dashboard data, then push if a daily slot is due
         working-directory: hk-watch-alphalab
         env:
