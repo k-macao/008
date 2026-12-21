@@ -1,0 +1,109 @@
+import json
+from datetime import datetime
+
+import httpx
+
+from watcher.collectors.transmission_live import _request_get
+from watcher.core.session_tagger import HKT
+from watcher.main import (
+    _load_cached_market_snapshot,
+    _merge_transmission_fallback,
+    _render_transmission_live,
+    _stale_transmission_snapshot,
+)
+
+
+NOW = datetime(2026, 12, 21, 15, 0, tzinfo=HKT)
+
+
+def test_market_rank_cache_is_used_only_within_max_age_and_marked_stale(tmp_path):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    cached = {
+        "as_of": "2026-12-21T14:30:00+08:00",
+        "source": "eastmoney",
+        "partial": False,
+        "rows": [{"code": "00001.HK"}],
+        "summary": {"count": 1},
+    }
+    (data_dir / "top_volume_cache.json").write_text(json.dumps(cached), encoding="utf-8")
+
+    result = _load_cached_market_snapshot(tmp_path, "top_volume", NOW)
+    assert result is not None
+    assert result["rows"] == cached["rows"]
+    assert result["source"] == "eastmoney"
+    assert result["as_of"] == cached["as_of"]
+    assert result["fallback_used"] is True
+    assert result["fallback_age_minutes"] == 30
+    assert result["partial"] is True
+    assert "上次有效数据" in result["errors"][0]
+
+    expired = {**cached, "as_of": "2026-12-15T14:30:00+08:00"}
+    (data_dir / "top_volume_cache.json").write_text(json.dumps(expired), encoding="utf-8")
+    assert _load_cached_market_snapshot(tmp_path, "top_volume", NOW) is None
+
+
+def test_missing_live_indicator_uses_recent_snapshot_with_age_and_label():
+    current = {
+        "as_of": NOW.isoformat(),
+        "source_note": "公开数据源",
+        "indicators": {"ggr": {"id": "ggr", "label": "澳门GGR", "missing": True, "display": "澳门GGR 数据缺失"}},
+        "cases": [{"drivers": [{"id": "ggr"}], "targets": [], "data_line": "原数据"}],
+        "errors": ["澳门博彩收入数据源暂不可用（HTTP 502）"],
+    }
+    previous = {
+        "as_of": "2026-12-21T14:30:00+08:00",
+        "indicators": {"ggr": {"id": "ggr", "label": "澳门GGR", "value": 18000, "period": "2026-11", "source": "DICJ", "missing": False, "display": "澳门GGR 18000 百万澳门元"}},
+    }
+    result = _merge_transmission_fallback(current, previous, NOW)
+    indicator = result["indicators"]["ggr"]
+    assert indicator["missing"] is False
+    assert indicator["stale"] is True
+    assert indicator["stale_age_minutes"] == 30
+    assert indicator["source"] == "DICJ"
+    assert indicator["stale_as_of"] == previous["as_of"]
+    assert "沿用上次有效数据" in indicator["display"]
+    assert "18000" in result["cases"][0]["data_line"]
+    assert result["fallback_indicators"][0]["id"] == "ggr"
+    assert result["errors"] == current["errors"]
+
+    no_fallback = _merge_transmission_fallback(current, None, NOW)
+    assert no_fallback["indicators"]["ggr"]["missing"] is True
+    assert "fallback_indicators" not in no_fallback
+
+
+def test_whole_transmission_snapshot_fallback_keeps_old_timestamp_and_renders_it():
+    previous = {
+        "as_of": "2026-12-21T14:30:00+08:00",
+        "source_note": "公开数据源",
+        "indicators": {"vix": {"label": "VIX", "value": 18, "source": "Yahoo Finance", "missing": False, "display": "VIX 18点"}},
+        "cases": [],
+    }
+    result = _stale_transmission_snapshot(previous, NOW)
+    assert result is not None
+    assert result["as_of"] == previous["as_of"]
+    assert result["fallback_used"] is True
+    assert result["fallback_age_minutes"] == 30
+    assert result["indicators"]["vix"]["stale"] is True
+    assert "本轮跨市场数据采集失败" in result["errors"][0]
+    html, text = _render_transmission_live(result)
+    assert "Yahoo Finance" in " ".join(html + text)
+    assert "沿用最近有效数据" in " ".join(html + text)
+    assert "2026" in " ".join(html + text)
+
+
+def test_transient_http_failures_are_retried_without_exposing_url(monkeypatch):
+    monkeypatch.setattr("watcher.collectors.transmission_live.time.sleep", lambda _: None)
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls < 3:
+            return httpx.Response(502, text="temporary")
+        return httpx.Response(200, text="ok")
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        response = _request_get(client, "https://example.invalid/private/path")
+    assert response.text == "ok"
+    assert calls == 3

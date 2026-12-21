@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from html import unescape as html_unescape
@@ -184,6 +185,54 @@ def _number(value: Any) -> float | None:
         return None
 
 
+def _request_get(
+    client: httpx.Client,
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    params: dict[str, str] | None = None,
+) -> httpx.Response:
+    """Retry transient upstream failures briefly before using snapshot fallback."""
+    last_error: httpx.HTTPError | None = None
+    for attempt in range(3):
+        try:
+            response = client.get(url, headers=headers, params=params)
+            response.raise_for_status()
+            return response
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code not in {408, 425, 429, 500, 502, 503, 504}:
+                raise
+            last_error = exc
+        except httpx.TransportError as exc:
+            last_error = exc
+        if attempt < 2:
+            time.sleep(0.2 * (attempt + 1))
+    assert last_error is not None
+    raise last_error
+
+
+def _friendly_source_error(name: str, exc: Exception) -> str:
+    labels = {
+        "yahoo": "Yahoo Finance",
+        "bdi": "BDI",
+        "lithium": "碳酸锂",
+        "ggr": "澳门博彩收入",
+        "cpi": "美国 CPI",
+        "southbound": "南向资金",
+    }
+    if isinstance(exc, httpx.HTTPStatusError):
+        reason = f"HTTP {exc.response.status_code}"
+    elif isinstance(exc, httpx.TimeoutException):
+        reason = "请求超时"
+    elif isinstance(exc, httpx.TransportError):
+        reason = "连接中断"
+    elif isinstance(exc, ValueError):
+        reason = "返回数据格式异常"
+    else:
+        reason = "暂时不可用"
+    return f"{labels.get(name, name)}数据源暂不可用（{reason}）"
+
+
 def _format_value(value: float | None, spec: dict[str, Any]) -> str:
     if value is None:
         return "数据缺失"
@@ -297,15 +346,15 @@ def _fetch_yahoo(
     def fetch(item: tuple[str, str]) -> tuple[str, dict[str, Any] | None, str | None]:
         indicator_id, symbol = item
         try:
-            response = client.get(
+            response = _request_get(
+                client,
                 f"{YAHOO_CHART_URL}/{urlquote(symbol, safe='')}",
                 params={"range": "1mo", "interval": "1d", "includePrePost": "false"},
                 headers={"User-Agent": DEFAULT_UA, "Accept": "application/json"},
             )
-            response.raise_for_status()
             return indicator_id, _parse_yahoo_chart(response.json()), None
         except (httpx.HTTPError, ValueError) as exc:
-            return indicator_id, None, f"Yahoo {symbol}: {str(exc)[:160]}"
+            return indicator_id, None, f"{_friendly_source_error('yahoo', exc)}"
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         results = list(executor.map(fetch, list(symbols.items())))
@@ -441,27 +490,24 @@ def _fetch_specials(
         try:
             output[name] = fn()
         except Exception as exc:  # noqa: BLE001 - keep other sources
-            errors.append(f"{name}: {type(exc).__name__}: {str(exc)[:160]}")
+            errors.append(_friendly_source_error(name, exc))
 
     def fetch_text(url: str) -> str:
-        response = client.get(
-            url,
-            headers={"User-Agent": DEFAULT_UA},
-        )
-        response.raise_for_status()
-        return response.text
+        return _request_get(
+            client, url, headers={"User-Agent": DEFAULT_UA}
+        ).text
 
     attempt("bdi", lambda: _parse_bdi(_html_to_text(fetch_text(BDI_URL))))
 
     def fetch_lithium() -> dict[str, Any]:
-        response = client.get(
+        response = _request_get(
+            client,
             SINA_LITHIUM_URL,
             headers={
                 "User-Agent": DEFAULT_UA,
                 "Referer": "https://finance.sina.com.cn/",
             },
         )
-        response.raise_for_status()
         payload = response.content.decode("gbk", errors="replace")
         return _parse_lithium(payload)
 
@@ -474,25 +520,25 @@ def _fetch_specials(
             follow_redirects=True,
             verify=False,
         ) as ggr_client:
-            response = ggr_client.get(
+            response = _request_get(
+                ggr_client,
                 GGR_URL,
                 headers={"User-Agent": DEFAULT_UA},
             )
-            response.raise_for_status()
             return _parse_ggr(_html_to_text(response.text), now)
 
     attempt("ggr", fetch_ggr)
     attempt("cpi", lambda: _parse_cpi(_html_to_text(fetch_text(CPI_URL)), now))
 
     def fetch_southbound() -> dict[str, Any]:
-        response = client.get(
+        response = _request_get(
+            client,
             SOUTHBOUND_URL,
             headers={
                 "User-Agent": DEFAULT_UA,
                 "Referer": "https://data.eastmoney.com/",
             },
         )
-        response.raise_for_status()
         return _parse_southbound(response.json())
 
     attempt("southbound", fetch_southbound)

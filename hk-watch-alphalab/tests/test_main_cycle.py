@@ -568,3 +568,58 @@ def test_due_slot_push_marks_sent_and_dedups(monkeypatch, tmp_path):
         feed=feed,
     )
     assert len(sent) == 1
+
+
+def test_run_cycle_uses_recent_ranking_cache_when_eastmoney_is_unavailable(monkeypatch, tmp_path):
+    import watcher.main as main_module
+
+    docs = tmp_path / "docs"
+    data_dir = docs / "data"
+    data_dir.mkdir(parents=True)
+    cached_at = NOW - timedelta(minutes=5)
+    top_cache = _top_volume_fixture()
+    top_cache["as_of"] = cached_at.isoformat()
+    ah_cache = _ah_top_volume_fixture()
+    ah_cache["as_of"] = cached_at.isoformat()
+    (data_dir / "top_volume_cache.json").write_text(json.dumps(top_cache), encoding="utf-8")
+    (data_dir / "ah_top_volume_cache.json").write_text(json.dumps(ah_cache), encoding="utf-8")
+    sent = []
+
+    def unavailable(**kwargs):
+        raise RuntimeError("upstream connection dropped")
+
+    class FakeNotifier:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def notify(self, message):
+            sent.append(message)
+            return NotificationBatch([NotificationResult("pushplus", True, "ok")])
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(main_module, "fetch_hk_top_volume", unavailable)
+    monkeypatch.setattr(main_module, "fetch_ah_top_volume", unavailable)
+    monkeypatch.setattr(main_module, "fetch_transmission_live", lambda **kwargs: _transmission_live_fixture())
+    monkeypatch.setattr(main_module, "generate_ai_analysis", lambda live, **kwargs: _transmission_live_fixture()["ai"])
+    monkeypatch.setattr(main_module, "Notifier", FakeNotifier)
+
+    payload = run_cycle(
+        ROOT / "watcher" / "config",
+        docs_dir=docs,
+        state_file=tmp_path / "state.json",
+        now=NOW,
+        feed=build_fake_feed(),
+        force_push=True,
+    )
+
+    assert len(sent) == 1
+    assert payload["top_volume"]["fallback_used"] is True
+    assert payload["ah_top_volume"]["fallback_used"] is True
+    assert payload["top_volume"]["as_of"] == cached_at.isoformat()
+    assert payload["ah_top_volume"]["rows"]
+    assert "暂用上次成功排行" in sent[0].text
+    assert "upstream connection dropped" not in sent[0].text
+    persisted = json.loads((data_dir / "top_volume_cache.json").read_text(encoding="utf-8"))
+    assert persisted["as_of"] == cached_at.isoformat()

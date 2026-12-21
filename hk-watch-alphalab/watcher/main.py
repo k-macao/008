@@ -14,6 +14,7 @@ a PushPlus/Webhook/Telegram notification.  No broker or order API exists here.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import logging
 import os
@@ -61,6 +62,7 @@ from watcher.outputs.dashboard import DISCLAIMER, DashboardBuilder
 from watcher.outputs.notifier import NotificationMessage, Notifier
 
 log = logging.getLogger("hk_watch")
+MAX_FALLBACK_AGE = timedelta(hours=96)
 
 # 每天 4 次自动推送（香港时间）：10:15 / 13:15 / 14:30 / 15:45；
 # 实际以 settings.yaml 的 push.slot_times_hkt 为准，此处仅作缺省回退。
@@ -121,6 +123,132 @@ def save_state(path: str | Path, state: dict[str, Any]) -> None:
         json.dumps(to_jsonable(state), ensure_ascii=False, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
     )
+
+
+def _read_json_file(path: Path) -> dict[str, Any] | None:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _snapshot_age_minutes(value: Any, now: datetime) -> int | None:
+    if not value:
+        return None
+    try:
+        timestamp = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=HKT)
+    age = (now.astimezone(HKT) - timestamp.astimezone(HKT)).total_seconds()
+    if age < -300 or age > MAX_FALLBACK_AGE.total_seconds():
+        return None
+    return max(0, int(age // 60))
+
+
+def _load_cached_market_snapshot(
+    docs_dir: Path, key: str, now: datetime
+) -> dict[str, Any] | None:
+    """Use the last complete ranking only when recent; keep its true timestamp."""
+    cache_path = docs_dir / "data" / f"{key}_cache.json"
+    cached = _read_json_file(cache_path)
+    latest = _read_json_file(docs_dir / "data" / "latest.json")
+    candidates = [cached, latest.get(key) if isinstance(latest, dict) else None]
+    for value in candidates:
+        if not isinstance(value, dict) or not value.get("rows") or value.get("fallback_used"):
+            continue
+        age = _snapshot_age_minutes(value.get("as_of"), now)
+        if age is None:
+            continue
+        snapshot = copy.deepcopy(value)
+        snapshot["fallback_used"] = True
+        snapshot["fallback_age_minutes"] = age
+        snapshot["partial"] = True
+        snapshot["errors"] = [
+            f"本轮排行榜数据源暂不可用，显示上次有效数据（约 {age} 分钟前）；请留意数据时间。"
+        ]
+        return snapshot
+    return None
+
+
+def _merge_transmission_fallback(
+    current: dict[str, Any], previous: dict[str, Any] | None, now: datetime
+) -> dict[str, Any]:
+    """Fill missing live indicators from a recent snapshot and label them stale."""
+    result = copy.deepcopy(current)
+    current_indicators = result.get("indicators") or {}
+    previous_indicators = (previous or {}).get("indicators") or {}
+    used: list[dict[str, Any]] = []
+    for indicator_id, item in current_indicators.items():
+        if not isinstance(item, dict) or not item.get("missing"):
+            continue
+        old = previous_indicators.get(indicator_id)
+        if not isinstance(old, dict) or old.get("missing"):
+            continue
+        source_time = (
+            old.get("stale_as_of") or old.get("as_of") or (previous or {}).get("as_of")
+        )
+        age = _snapshot_age_minutes(source_time, now)
+        if age is None:
+            continue
+        cached = copy.deepcopy(old)
+        base_display = str(cached.get("fresh_display") or cached.get("display") or cached.get("label") or indicator_id)
+        cached["fresh_display"] = base_display
+        cached["display"] = f"{base_display}（沿用上次有效数据，约 {age} 分钟前）"
+        cached["missing"] = False
+        cached["stale"] = True
+        cached["stale_as_of"] = source_time
+        cached["stale_age_minutes"] = age
+        current_indicators[indicator_id] = cached
+        used.append({"id": indicator_id, "label": cached.get("label", indicator_id), "source": cached.get("source") or cached.get("source_name"), "age_minutes": age, "as_of": source_time})
+
+    if used:
+        result["fallback_indicators"] = used
+        result["source_note"] = str(result.get("source_note") or "") + "；部分指标沿用最近有效数据"
+        for case in result.get("cases") or []:
+            driver_ids = [item.get("id") for item in case.get("drivers") or []]
+            target_ids = [item.get("id") for item in case.get("targets") or []]
+            if driver_ids:
+                driver_text = "；".join(str(current_indicators.get(key, {}).get("display", "数据缺失")) for key in driver_ids)
+            else:
+                driver_text = str(case.get("event") or "无实时驱动数据")
+            target_text = "；".join(str(current_indicators.get(key, {}).get("display", "数据缺失")) for key in target_ids)
+            case["data_line"] = f"外部/宏观指标：{driver_text}；相关港股：{target_text}"
+    return result
+
+
+def _stale_transmission_snapshot(previous: dict[str, Any] | None, now: datetime) -> dict[str, Any] | None:
+    if not isinstance(previous, dict):
+        return None
+    age = _snapshot_age_minutes(previous.get("as_of"), now)
+    if age is None:
+        return None
+    stale = copy.deepcopy(previous)
+    fallback_items: list[dict[str, Any]] = []
+    for indicator_id, item in (stale.get("indicators") or {}).items():
+        if not isinstance(item, dict) or item.get("missing"):
+            continue
+        source_time = item.get("stale_as_of") or item.get("as_of") or previous.get("as_of")
+        item_age = _snapshot_age_minutes(source_time, now)
+        if item_age is None:
+            continue
+        base_display = str(item.get("fresh_display") or item.get("display") or item.get("label") or indicator_id)
+        item["fresh_display"] = base_display
+        item["display"] = f"{base_display}（沿用上次有效数据，约 {item_age} 分钟前）"
+        item["stale"] = True
+        item["stale_as_of"] = source_time
+        item["stale_age_minutes"] = item_age
+        fallback_items.append({"id": indicator_id, "label": item.get("label", indicator_id), "source": item.get("source") or item.get("source_name"), "age_minutes": item_age, "as_of": source_time})
+    if not fallback_items:
+        return None
+    stale["fallback_used"] = True
+    stale["fallback_age_minutes"] = age
+    stale["fallback_indicators"] = fallback_items
+    stale["errors"] = ["本轮跨市场数据采集失败，临时展示上次有效快照；请以各指标原始数据时间为准。"]
+    stale["source_note"] = str(stale.get("source_note") or "") + "；本轮采集失败，沿用最近有效快照"
+    return stale
 
 
 def _prune_sent(sent: dict[str, Any], today: datetime) -> None:
@@ -491,8 +619,11 @@ def _render_top_volume(
         if str(row.get("code") or "") in highlights
     ]
     partial_note = ""
-    if errors:
-        partial_note = "部分数据源失败：" + "; ".join(errors)[:180]
+    if top_volume.get("fallback_used"):
+        age = int(top_volume.get("fallback_age_minutes") or 0)
+        partial_note = f"本轮源站未连接，暂用上次成功排行（约 {age} 分钟前；数据时间见上方），仅作参考。"
+    elif errors:
+        partial_note = "部分数据源暂不可用：" + "; ".join(errors)[:160]
 
     html_parts.append(
         "<div style='margin-top:12px;border-top:1px dotted #23f0ff;padding-top:8px'></div>"
@@ -655,7 +786,11 @@ def _render_ah_top_volume(
             "H量比最高 " + _ah_brief_label(summary["top_h_volume_ratio"], _fmt_ratio)
         )
     leaders_line = " · ".join(leader_parts)
-    partial_note = "部分数据源失败：" + "; ".join(errors)[:180] if errors else ""
+    if ah_top_volume.get("fallback_used"):
+        age = int(ah_top_volume.get("fallback_age_minutes") or 0)
+        partial_note = f"本轮源站未连接，暂用上次成功排行（约 {age} 分钟前；数据时间见上方），仅作参考。"
+    else:
+        partial_note = "部分数据源暂不可用：" + "; ".join(errors)[:160] if errors else ""
 
     html_parts.append(
         "<div style='margin-top:12px;border-top:1px dotted #23f0ff;padding-top:8px'></div>"
@@ -847,6 +982,7 @@ def _render_transmission_live(
 ) -> tuple[list[str], list[str]]:
     cases = live.get("cases") or []
     errors = [str(item) for item in (live.get("errors") or []) if item]
+    fallback_indicators = live.get("fallback_indicators") or []
     as_of = _market_time(live.get("as_of"))
     source_note = str(live.get("source_note") or "")
     ai = live.get("ai") if isinstance(live.get("ai"), dict) else {}
@@ -870,6 +1006,20 @@ def _render_transmission_live(
             f"<div style='font-size:11px;color:#ff5c5c'>数据缺口：{html_escape('; '.join(errors)[:240])}</div>"
         )
         text_lines.append(f"数据缺口：{'; '.join(errors)[:240]}")
+    if fallback_indicators:
+        names = [str(item.get("label") or item.get("id") or "指标") for item in fallback_indicators if isinstance(item, dict)]
+        age = max((int(item.get("age_minutes") or 0) for item in fallback_indicators if isinstance(item, dict)), default=0)
+        timestamps = [
+            f"{item.get('label') or item.get('id')}"
+            + (f" [{item.get('source')}]" if item.get("source") else "")
+            + f": {_market_time(item.get('as_of'))} HKT"
+            for item in fallback_indicators[:5]
+            if isinstance(item, dict) and item.get("as_of")
+        ]
+        time_detail = "；原始数据时间 " + "，".join(timestamps) if timestamps else ""
+        fallback_note = f"临时沿用最近有效数据：{'、'.join(names[:5])}（约 {int(age)} 分钟前{time_detail}；请留意陈旧状态）。"
+        html_parts.append(f"<div style='font-size:11px;color:#ffd74a'>{html_escape(fallback_note)}</div>")
+        text_lines.append(fallback_note)
     if ai_text:
         html_parts.append(
             f"<div style='font-size:11px;line-height:1.7'>"
@@ -1396,23 +1546,27 @@ def run_cycle(
                     now=now_hkt,
                 )
             except Exception as exc:  # noqa: BLE001 - keep the regular summary push
-                payload["top_volume"] = {
-                    "as_of": now_hkt.isoformat(),
-                    "source": "eastmoney",
-                    "universe": settings.top_volume.universe,
-                    "universe_label": UNIVERSE_LABELS.get(
-                        settings.top_volume.universe, settings.top_volume.universe
-                    ),
-                    "sort_by": settings.top_volume.sort_by,
-                    "sort_label": SORT_LABELS.get(
-                        settings.top_volume.sort_by, settings.top_volume.sort_by
-                    ),
-                    "count": 0,
-                    "partial": True,
-                    "errors": [str(exc)[:300]],
-                    "rows": [],
-                    "summary": {},
-                }
+                cached = _load_cached_market_snapshot(docs_path, "top_volume", now_hkt)
+                if cached:
+                    payload["top_volume"] = cached
+                else:
+                    payload["top_volume"] = {
+                        "as_of": now_hkt.isoformat(),
+                        "source": "eastmoney",
+                        "universe": settings.top_volume.universe,
+                        "universe_label": UNIVERSE_LABELS.get(
+                            settings.top_volume.universe, settings.top_volume.universe
+                        ),
+                        "sort_by": settings.top_volume.sort_by,
+                        "sort_label": SORT_LABELS.get(
+                            settings.top_volume.sort_by, settings.top_volume.sort_by
+                        ),
+                        "count": 0,
+                        "partial": True,
+                        "errors": ["港股成交榜暂不可用，本轮没有可用的历史数据。"],
+                        "rows": [],
+                        "summary": {},
+                    }
                 log.warning("top volume fetch failed: %s", exc)
         if (
             push_enabled
@@ -1426,48 +1580,62 @@ def run_cycle(
                     now=now_hkt,
                 )
             except Exception as exc:  # noqa: BLE001 - keep the regular summary push
-                payload["ah_top_volume"] = {
-                    "as_of": now_hkt.isoformat(),
-                    "source": "eastmoney_ah",
-                    "universe": "ah",
-                    "universe_label": AH_UNIVERSE_LABEL,
-                    "sort_by": "h_volume",
-                    "sort_label": AH_SORT_LABEL,
-                    "count": 0,
-                    "partial": True,
-                    "errors": [str(exc)[:300]],
-                    "rows": [],
-                    "summary": {},
-                }
+                cached = _load_cached_market_snapshot(docs_path, "ah_top_volume", now_hkt)
+                if cached:
+                    payload["ah_top_volume"] = cached
+                else:
+                    payload["ah_top_volume"] = {
+                        "as_of": now_hkt.isoformat(),
+                        "source": "eastmoney_ah",
+                        "universe": "ah",
+                        "universe_label": AH_UNIVERSE_LABEL,
+                        "sort_by": "h_volume",
+                        "sort_label": AH_SORT_LABEL,
+                        "count": 0,
+                        "partial": True,
+                        "errors": ["A+H H股成交榜暂不可用，本轮没有可用的历史数据。"],
+                        "rows": [],
+                        "summary": {},
+                    }
                 log.warning("AH top volume fetch failed: %s", exc)
         if (
             push_enabled
             and (force or due_slot)
             and settings.transmission_live.enabled
         ):
+            previous_live = _read_json_file(docs_path / "data" / "transmission_live.json")
             try:
                 live = fetch_transmission_live(
                     now=now_hkt,
                     timeout_seconds=settings.transmission_live.timeout_seconds,
                 )
-                if settings.transmission_live.ai_enabled:
+                live = _merge_transmission_fallback(live, previous_live, now_hkt)
+            except Exception as exc:  # noqa: BLE001 - keep the regular summary push
+                live = _stale_transmission_snapshot(previous_live, now_hkt)
+                if live is None:
+                    live = {
+                        "as_of": now_hkt.isoformat(),
+                        "source_note": "跨市场数据源暂不可用",
+                        "indicators": {},
+                        "cases": [],
+                        "errors": ["本轮跨市场数据采集失败，且没有足够新的历史数据可供暂代。"],
+                    }
+                log.warning("transmission live fetch failed: %s", exc)
+            if settings.transmission_live.ai_enabled:
+                if live.get("fallback_indicators") or live.get("fallback_used"):
+                    live["ai"] = {
+                        "model": settings.transmission_live.ai_model,
+                        "text": "",
+                        "error": "含历史兜底数据，本轮暂不生成研判。",
+                    }
+                else:
                     live["ai"] = generate_ai_analysis(
                         live,
                         model=settings.transmission_live.ai_model,
                         timeout_seconds=settings.transmission_live.ai_timeout_seconds,
                         now=now_hkt,
                     )
-                payload["transmission_live"] = live
-            except Exception as exc:  # noqa: BLE001 - keep the regular summary push
-                payload["transmission_live"] = {
-                    "as_of": now_hkt.isoformat(),
-                    "source_note": "跨市场传导实时数据",
-                    "indicators": {},
-                    "cases": [],
-                    "errors": [str(exc)[:300]],
-                    "ai": {"model": "", "text": "", "error": "数据采集失败"},
-                }
-                log.warning("transmission live fetch failed: %s", exc)
+            payload["transmission_live"] = live
         will_push = push_enabled and (force or due_slot)
         if will_push:
             # 七席规则投票只读取本周期已经抓取完成的行情/榜单/传导数据。
@@ -1506,6 +1674,20 @@ def run_cycle(
                     + "\n",
                     encoding="utf-8",
                 )
+            for cache_key in ("top_volume", "ah_top_volume"):
+                snapshot = payload.get(cache_key)
+                if (
+                    isinstance(snapshot, dict)
+                    and snapshot.get("rows")
+                    and not snapshot.get("partial")
+                    and not snapshot.get("fallback_used")
+                ):
+                    cache_path = docs_path / "data" / f"{cache_key}_cache.json"
+                    cache_path.parent.mkdir(parents=True, exist_ok=True)
+                    cache_path.write_text(
+                        json.dumps(to_jsonable(snapshot), ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+                        encoding="utf-8",
+                    )
 
         if not will_push:
             payload["push"] = _push_payload(settings, state, now_hkt)

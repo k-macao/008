@@ -21,6 +21,8 @@ EASTMONEY_CLIST_HOSTS = (
     "https://push2.eastmoney.com",
     "https://82.push2.eastmoney.com",
     "https://28.push2.eastmoney.com",
+    # Delayed quote cluster is a separate upstream pool; useful during node outages.
+    "https://push2delay.eastmoney.com",
 )
 EASTMONEY_REFERER = "https://quote.eastmoney.com/"
 DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
@@ -120,9 +122,17 @@ def _fetch_eastmoney_rows(
             return [row for row in rows if isinstance(row, dict)]
         except (httpx.HTTPError, ValueError, MarketScanError) as exc:
             last_error = exc
+    if isinstance(last_error, httpx.TimeoutException):
+        failure = "请求超时"
+    elif isinstance(last_error, httpx.HTTPStatusError):
+        failure = f"上游 HTTP {last_error.response.status_code}"
+    elif isinstance(last_error, httpx.TransportError):
+        failure = "连接中断"
+    else:
+        failure = "响应格式异常"
     raise MarketScanError(
-        f"Eastmoney {label} request failed: {str(last_error)[:300]}"
-    )
+        f"东方财富行情服务暂不可用（已尝试 {len(EASTMONEY_CLIST_HOSTS)} 个节点，{failure}）"
+    ) from last_error
 
 
 def _fetch_universe(
