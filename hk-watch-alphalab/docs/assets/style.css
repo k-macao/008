@@ -426,6 +426,13 @@ a:hover { color: var(--amber); border-color: var(--amber); }
 .council-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px; }
 .council-vote { border: 1px dashed #135066; background: rgba(0, 10, 28, 0.66); padding: 11px; min-width: 0; }
 .council-vote-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.council-reserve-label { color: var(--cyan); font-size: 0.68rem; letter-spacing: 0.04em; margin-bottom: 5px; }
+.council-library { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+.library-entry { border-left: 2px solid var(--cyan-dim); background: rgba(0, 18, 42, 0.55); padding: 8px 10px; }
+.library-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.library-head b { color: var(--ink); font-size: 0.78rem; }
+.library-status { color: var(--amber); font-size: 0.66rem; white-space: nowrap; }
+.library-note { color: var(--dim); font-size: 0.7rem; line-height: 1.6; margin-top: 5px; }
 .council-vote h2 { color: var(--amber); font-size: 0.98rem; margin: 0; }
 .council-style { color: var(--dim); font-size: 0.72rem; margin-top: 3px; }
 .council-reason { color: var(--ink); font-size: 0.8rem; line-height: 1.7; margin: 10px 0 6px; }

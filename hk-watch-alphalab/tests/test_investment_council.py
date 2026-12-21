@@ -26,6 +26,8 @@ def _payload():
                 "tnx": {"value": 4.0, "change_1d_pct": -0.5, "missing": False},
                 "dxy": {"value": 102.0, "change_1d_pct": -0.4, "missing": False},
                 "cnh": {"value": 7.1, "change_1d_pct": 0.0, "missing": False},
+                "hsi": {"value": 22000, "change_1d_pct": 1.0, "missing": False},
+                "hstech": {"value": 5000, "change_1d_pct": 1.2, "missing": False},
             },
         },
     }
@@ -33,16 +35,21 @@ def _payload():
 
 def test_council_uses_same_snapshot_and_reaches_quorum_with_evidence():
     result = build_investment_council(_payload())
-    assert len(result["votes"]) == 7
-    assert result["valid_votes"] == 3
-    assert result["quorum"] == 3
-    assert result["decision"] == "偏积极（3/3 票）"
+    assert result["valid_votes"] == 7
+    assert result["quorum"] == 4
+    assert result["reserve_used"] == 4
+    assert result["primary_abstentions"] == 4
+    assert result["decision"] == "偏积极（6/7 票）"
     assert result["counts"]["abstain"] == 4
+    assert len(result["votes"]) == 11
     assert all(vote["reason"] for vote in result["votes"])
     assert all(vote["evidence"] for vote in result["votes"] if vote["stance"] != "abstain")
     assert result["votes"][0]["stance"] == "abstain"
     assert "定价权" in result["votes"][0]["reason"]
-    assert "不代表相关人士本人观点" in result["protocol"][-1]
+    assert result["votes"][7]["reserve"] is True
+    assert result["votes"][7]["replaces"] == "林园"
+    assert len(result["english_library"]) == 10
+    assert "不代表本人观点" in result["protocol"][-1]
 
 
 def test_council_does_not_force_a_conclusion_when_coverage_is_missing():
@@ -63,5 +70,5 @@ def test_conflicting_votes_are_reported_as_a_split_not_averaged():
     for key, value in (("vix", -1.0), ("tnx", -0.5), ("dxy", -0.4), ("cnh", -0.4)):
         payload["transmission_live"]["indicators"][key]["change_1d_pct"] = value
     result = build_investment_council(payload)
-    assert result["valid_votes"] == 3
+    assert result["valid_votes"] == 7
     assert result["decision_status"] == "split"

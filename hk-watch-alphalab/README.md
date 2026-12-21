@@ -115,9 +115,9 @@ python -m pytest -q                         # 离线测试
   - `no_push=true`：只更新页面数据、绝不推送（与 `force_summary` 同时设置时以 `no_push` 为准）。
 - 页面：https://k-macao.github.io/008/ （首次启用 Pages 后生效；数据文件在 `hk-watch-alphalab/docs/data/`）。
 - 跨市场传导栏目：https://k-macao.github.io/008/transmission.html （20 个案例，VIX 与英伟达单独拆解；页面展示最近一次推送时抓取的数据）。
-- 七席风格讨论：https://k-macao.github.io/008/discussion.html （林园、但斌、李大霄、段永平、陈小群、章建平、葛卫东七个规则模拟席位，基于同一份已落盘数据独立投票并列出理由）。
-  长期价值席位所需的多年财报、估值、现金流、定价权等数据当前并未完整接入，因此会明确弃权；短线与宏观席位只依现有成交榜和跨市场指标投票。
-  至少 3 张有效票才达到讨论门槛，某一方向获有效票三分之二才显示合议方向，否则明确显示分歧或票数不足。规则模拟不代表相关人士本人观点，也不构成投资建议。
+- 七席风格讨论：https://k-macao.github.io/008/discussion.html （七个原始风格席位基于同一份已落盘数据独立投票，并列出理由）。
+  长期价值席位所需的多年财报、估值、现金流、定价权等数据当前未完整接入时，会保留弃权记录，并从英文投资者风格库按数据适配性寻找候补：Howard Marks、Ray Dalio、George Soros、Stanley Druckenmiller 等；Warren Buffett、Charlie Munger、Peter Lynch、Benjamin Graham、Cathie Wood、John Bogle 等也列在库中，若缺少其风格所需数据则不强行投票。
+  至少 4 张有效票才达到讨论门槛，某一方向获有效票三分之二才显示合议方向，否则明确显示分歧或票数不足。规则模拟不代表相关人士本人观点，也不构成投资建议。
 - 每次工作流提交 docs 时不会再次触发自己；初始手动提交用 `[skip ci]` 避免旧测试工作流被无关改动触发。
 
 ### 推送与页面数据
