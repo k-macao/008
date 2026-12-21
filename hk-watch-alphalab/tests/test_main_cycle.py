@@ -6,9 +6,10 @@ from pathlib import Path
 import pytest
 
 from watcher.collectors.hk_feed import ProviderError
-from watcher.config_loader import load_config
+from watcher.config_loader import DEFAULT_PUSH_SLOTS_HKT, PushConfig, load_config
 from watcher.core.session_tagger import HKT
 from watcher.main import (
+    DEFAULT_SLOTS,
     _build_summary_message,
     _due_slot,
     _next_slot,
@@ -113,17 +114,30 @@ def build_fake_feed():
 
 
 def test_due_slot_windows_and_dedup():
-    assert _due_slot(datetime(2025, 1, 9, 10, 20, tzinfo=HKT), ["10:15", "13:15", "15:45"], 30, []) == "10:15"
-    assert _due_slot(datetime(2025, 1, 9, 10, 20, tzinfo=HKT), ["10:15", "13:15", "15:45"], 30, ["10:15"]) is None
-    assert _due_slot(datetime(2025, 1, 9, 10, 45, tzinfo=HKT), ["10:15", "13:15", "15:45"], 30, []) is None
-    assert _due_slot(datetime(2025, 1, 9, 13, 30, tzinfo=HKT), ["10:15", "13:15", "15:45"], 30, []) == "13:15"
-    assert _due_slot(datetime(2025, 1, 9, 9, 0, tzinfo=HKT), ["10:15", "13:15", "15:45"], 30, []) is None
+    assert _due_slot(datetime(2025, 1, 9, 10, 20, tzinfo=HKT), DEFAULT_SLOTS, 30, []) == "10:15"
+    assert _due_slot(datetime(2025, 1, 9, 10, 20, tzinfo=HKT), DEFAULT_SLOTS, 30, ["10:15"]) is None
+    assert _due_slot(datetime(2025, 1, 9, 10, 45, tzinfo=HKT), DEFAULT_SLOTS, 30, []) is None
+    assert _due_slot(datetime(2025, 1, 9, 13, 30, tzinfo=HKT), DEFAULT_SLOTS, 30, []) == "13:15"
+    assert _due_slot(datetime(2025, 1, 9, 14, 35, tzinfo=HKT), DEFAULT_SLOTS, 30, []) == "14:30"
+    assert _due_slot(datetime(2025, 1, 9, 14, 35, tzinfo=HKT), DEFAULT_SLOTS, 30, ["14:30"]) is None
+    assert _due_slot(datetime(2025, 1, 9, 9, 0, tzinfo=HKT), DEFAULT_SLOTS, 30, []) is None
 
 
 def test_next_slot_respects_weekends():
-    assert _next_slot(datetime(2025, 1, 9, 10, 0, tzinfo=HKT), ["10:15", "13:15", "15:45"]) == "10:15"
-    assert _next_slot(datetime(2025, 1, 9, 10, 20, tzinfo=HKT), ["10:15", "13:15", "15:45"]) == "13:15"
-    assert _next_slot(datetime(2025, 1, 10, 16, 0, tzinfo=HKT), ["10:15", "13:15", "15:45"]) == "01-13 10:15"
+    assert _next_slot(datetime(2025, 1, 9, 10, 0, tzinfo=HKT), DEFAULT_SLOTS) == "10:15"
+    assert _next_slot(datetime(2025, 1, 9, 10, 20, tzinfo=HKT), DEFAULT_SLOTS) == "13:15"
+    assert _next_slot(datetime(2025, 1, 9, 13, 20, tzinfo=HKT), DEFAULT_SLOTS) == "14:30"
+    assert _next_slot(datetime(2025, 1, 10, 16, 0, tzinfo=HKT), DEFAULT_SLOTS) == "01-13 10:15"
+
+
+def test_default_push_schedule_is_four_times_daily():
+    expected = ["10:15", "13:15", "14:30", "15:45"]
+    assert DEFAULT_PUSH_SLOTS_HKT == expected
+    assert DEFAULT_SLOTS == expected
+    assert PushConfig().slot_times_hkt == expected
+    settings = load_config(ROOT / "watcher" / "config")[1]
+    assert settings.push.slot_times_hkt == expected
+    assert len(settings.push.slot_times_hkt) == 4
 
 
 def test_run_cycle_writes_dashboard_and_state(tmp_path):
@@ -402,3 +416,144 @@ def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
     assert "跨市场传导 · 实时匹配与 AI 分析" in sent[0].text
     assert "AI 总览：VIX 上行" in sent[0].text
     assert sent[0].title == "章鱼 AI"
+
+
+def test_push_sends_only_after_dashboard_data_is_refreshed(monkeypatch, tmp_path):
+    """推送前先更新数据：notify 被调用时，看板数据文件必须已是本周期新数据。"""
+    import watcher.main as main_module
+
+    events: list[str] = []
+    at_notify: dict = {}
+
+    def fake_fetch(**kwargs):
+        events.append("fetch_top_volume")
+        return _top_volume_fixture()
+
+    def fake_fetch_ah(**kwargs):
+        events.append("fetch_ah_top_volume")
+        return _ah_top_volume_fixture()
+
+    def fake_fetch_live(**kwargs):
+        events.append("fetch_transmission_live")
+        return _transmission_live_fixture()
+
+    class FakeNotifier:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def notify(self, message):
+            events.append("notify")
+            docs = tmp_path / "docs"
+            at_notify["latest"] = json.loads(
+                (docs / "data" / "latest.json").read_text(encoding="utf-8")
+            )
+            at_notify["live_exists"] = (
+                docs / "data" / "transmission_live.json"
+            ).exists()
+            at_notify["message_text"] = message.text
+            return NotificationBatch([NotificationResult("pushplus", True, "ok")])
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(main_module, "fetch_hk_top_volume", fake_fetch)
+    monkeypatch.setattr(main_module, "fetch_ah_top_volume", fake_fetch_ah)
+    monkeypatch.setattr(main_module, "fetch_transmission_live", fake_fetch_live)
+    monkeypatch.setattr(
+        main_module,
+        "generate_ai_analysis",
+        lambda live, **kwargs: _transmission_live_fixture()["ai"],
+    )
+    monkeypatch.setattr(main_module, "Notifier", FakeNotifier)
+    payload = run_cycle(
+        ROOT / "watcher" / "config",
+        docs_dir=tmp_path / "docs",
+        state_file=tmp_path / "state.json",
+        now=NOW,
+        feed=build_fake_feed(),
+        force_push=True,
+    )
+
+    # 所有数据抓取都必须发生在发送推送之前。
+    assert events.index("fetch_top_volume") < events.index("notify")
+    assert events.index("fetch_ah_top_volume") < events.index("notify")
+    assert events.index("fetch_transmission_live") < events.index("notify")
+    # 推送瞬间落盘的 latest.json 已包含本周期行情与三类推送数据（即数据已先更新）。
+    latest = at_notify["latest"]
+    assert latest["generated_at"] == NOW.isoformat()
+    assert latest["symbols"][0]["quote"]["price"] == pytest.approx(106.0)
+    assert latest["top_volume"]["rows"][0]["code"] == TARGET
+    assert latest["ah_top_volume"]["rows"][0]["h_code"] == "00939.HK"
+    assert latest["transmission_live"]["cases"][0]["no"] == "01"
+    assert at_notify["live_exists"] is True
+    assert "106.000" in at_notify["message_text"]
+    # 每日 4 次推送：页面数据里的推送计划应为 4 个时段。
+    assert payload["push"]["slots"] == ["10:15", "13:15", "14:30", "15:45"]
+    assert payload["push"]["last_result"] == "pushplus:OK(ok)"
+
+
+def test_due_slot_push_marks_sent_and_dedups(monkeypatch, tmp_path):
+    """到点自动推送（无需 force）：14:30 时段触发一次，再次周期不重发。"""
+    import dataclasses
+
+    import watcher.main as main_module
+
+    due_now = datetime(2025, 1, 9, 14, 35, tzinfo=HKT)
+    feed = build_fake_feed()
+    for code, quote in list(feed.quotes.items()):
+        feed.quotes[code] = dataclasses.replace(quote, timestamp=due_now)
+
+    sent = []
+
+    class FakeNotifier:
+        def __init__(self, settings):
+            self.settings = settings
+
+        def notify(self, message):
+            sent.append(message)
+            return NotificationBatch([NotificationResult("pushplus", True, "ok")])
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        main_module, "fetch_hk_top_volume", lambda **kwargs: _top_volume_fixture()
+    )
+    monkeypatch.setattr(
+        main_module, "fetch_ah_top_volume", lambda **kwargs: _ah_top_volume_fixture()
+    )
+    monkeypatch.setattr(
+        main_module,
+        "fetch_transmission_live",
+        lambda **kwargs: _transmission_live_fixture(),
+    )
+    monkeypatch.setattr(
+        main_module,
+        "generate_ai_analysis",
+        lambda live, **kwargs: _transmission_live_fixture()["ai"],
+    )
+    monkeypatch.setattr(main_module, "Notifier", FakeNotifier)
+
+    docs = tmp_path / "docs"
+    state_file = tmp_path / "state.json"
+    payload = run_cycle(
+        ROOT / "watcher" / "config",
+        docs_dir=docs,
+        state_file=state_file,
+        now=due_now,
+        feed=feed,
+    )
+    assert len(sent) == 1
+    assert payload["push"]["sent_today"] == ["14:30"]
+    state = json.loads(state_file.read_text(encoding="utf-8"))
+    assert state["push"]["sent"]["2025-01-09"] == ["14:30"]
+
+    # 同一时段窗口内的下一次周期不应重复推送。
+    run_cycle(
+        ROOT / "watcher" / "config",
+        docs_dir=docs,
+        state_file=state_file,
+        now=due_now + timedelta(minutes=5),
+        feed=feed,
+    )
+    assert len(sent) == 1

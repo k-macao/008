@@ -408,12 +408,12 @@ function renderPush(data) {
     : '';
   return (
     '<section class="panel">' +
-      '<div class="panel-title">[ PUSH 3X/DAY ]<span class="meta">WECHAT · PUSHPLUS</span></div>' +
+      '<div class="panel-title">[ PUSH 4X/DAY ]<span class="meta">WECHAT · PUSHPLUS</span></div>' +
       '<ul class="push-list">' + (slotHtml || '<li class="empty">NO SLOTS</li>') + '</ul>' +
       '<div class="kv"><span class="k">NEXT SLOT</span><span class="v">' + esc(push.next_slot || '--') + '</span></div>' +
       '<div class="kv"><span class="k">LAST SUMMARY</span><span class="v">' + esc(fmtDateTime(push.last_summary_at)) + '</span></div>' +
       lastResult +
-      '<div class="muted-note">每天 3 次汇总推送；盘中每 15 分钟更新 GitHub Pages 数据。</div>' +
+      '<div class="muted-note">每天 4 次汇总推送（推送前先更新数据）；盘中每 15 分钟更新 GitHub Pages 数据。</div>' +
       link +
     '</section>'
   );

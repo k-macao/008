@@ -37,7 +37,13 @@ from watcher.collectors.transmission_live import (
     fetch_transmission_live,
     generate_ai_analysis,
 )
-from watcher.config_loader import Instrument, Settings, Watchlist, load_config
+from watcher.config_loader import (
+    DEFAULT_PUSH_SLOTS_HKT,
+    Instrument,
+    Settings,
+    Watchlist,
+    load_config,
+)
 from watcher.core.health_guard import HealthGuard, HealthStatus
 from watcher.core.indicator_engine import IndicatorEngine, InstrumentSpec
 from watcher.core.rule_matcher import RuleMatcher, RuleSet, load_ruleset
@@ -55,7 +61,9 @@ from watcher.outputs.notifier import NotificationMessage, Notifier
 
 log = logging.getLogger("hk_watch")
 
-DEFAULT_SLOTS = ["10:15", "13:15", "15:45"]
+# 每天 4 次自动推送（香港时间）：10:15 / 13:15 / 14:30 / 15:45；
+# 实际以 settings.yaml 的 push.slot_times_hkt 为准，此处仅作缺省回退。
+DEFAULT_SLOTS = list(DEFAULT_PUSH_SLOTS_HKT)
 
 
 # ---------------------------------------------------------------------------
@@ -1457,7 +1465,40 @@ def run_cycle(
                     "ai": {"model": "", "text": "", "error": "数据采集失败"},
                 }
                 log.warning("transmission live fetch failed: %s", exc)
-        if push_enabled and (force or due_slot):
+        will_push = push_enabled and (force or due_slot)
+
+        def _persist_payload() -> None:
+            """把本周期数据写入看板文件落盘（latest.json / state.json / transmission_live.json）。"""
+            _prune_sent(state["push"].setdefault("sent", {}), now_hkt)
+            save_state(state_path, state)
+            DashboardBuilder(docs_path).write(payload)
+            if payload.get("transmission_live"):
+                live_path = docs_path / "data" / "transmission_live.json"
+                live_path.parent.mkdir(parents=True, exist_ok=True)
+                live_path.write_text(
+                    json.dumps(
+                        to_jsonable(payload["transmission_live"]),
+                        ensure_ascii=False,
+                        indent=2,
+                        allow_nan=False,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+
+        if not will_push:
+            payload["push"] = _push_payload(settings, state, now_hkt)
+            if not push_enabled:
+                payload["push"]["last_result"] = payload["push"].get("last_result") or "push disabled"
+            else:
+                payload["push"]["last_result"] = payload["push"].get("last_result") or "waiting for next slot"
+
+        # 推送前更新数据：本周期行情/指标已在上方抓取完成，推送时才抓的
+        # Top30 / AH Top10 / 跨市场传导实时数据也已抓取完毕。先把最新数据
+        # 写入看板数据文件落盘，确认数据更新完成后才发送微信推送。
+        _persist_payload()
+
+        if will_push:
             message = _build_summary_message(payload, settings)
             notifier = Notifier(settings)
             failure_text = ""
@@ -1485,29 +1526,9 @@ def run_cycle(
             state["push"]["last_result"] = result_text
             payload["push"] = _push_payload(settings, state, now_hkt)
             log.info("push attempted due=%s force=%s result=%s", due_slot, force, result_text)
-        else:
-            payload["push"] = _push_payload(settings, state, now_hkt)
-            if not push_enabled:
-                payload["push"]["last_result"] = payload["push"].get("last_result") or "push disabled"
-            else:
-                payload["push"]["last_result"] = payload["push"].get("last_result") or "waiting for next slot"
-
-        _prune_sent(state["push"].setdefault("sent", {}), now_hkt)
-        save_state(state_path, state)
-        DashboardBuilder(docs_path).write(payload)
-        if payload.get("transmission_live"):
-            live_path = docs_path / "data" / "transmission_live.json"
-            live_path.parent.mkdir(parents=True, exist_ok=True)
-            live_path.write_text(
-                json.dumps(
-                    to_jsonable(payload["transmission_live"]),
-                    ensure_ascii=False,
-                    indent=2,
-                    allow_nan=False,
-                )
-                + "\n",
-                encoding="utf-8",
-            )
+            # 回写推送结果与已发时段到 state.json / latest.json，保证后续周期去重；
+            # 此步只落盘发送状态，不重新抓取行情（推送内容仍是上面推送前更新的数据）。
+            _persist_payload()
         log.info(
             "cycle done session=%s health=%s paused=%s alerts_today=%d symbols=%d",
             session.value,
