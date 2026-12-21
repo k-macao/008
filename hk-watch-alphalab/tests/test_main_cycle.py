@@ -328,7 +328,7 @@ def _ah_top_volume_fixture():
 def _transmission_live_fixture():
     return {
         "as_of": NOW.isoformat(),
-        "source_note": "Yahoo Finance / DICJ",
+        "source_note": "数据来源：Yahoo Finance、澳门博彩监察局",
         "indicators": {},
         "cases": [
             {
@@ -337,13 +337,13 @@ def _transmission_live_fixture():
                 "title": "VIX（恐慌指数）飙升 → 港股高 Beta 科技/小盘股承压",
                 "drivers": [{"id": "vix", "expected": "up"}],
                 "targets": [{"id": "hstech", "expected": "down"}],
-                "data_line": "驱动：VIX 25.00点 1D +10.00% → 港股映射：恒生科技ETF 3.400港元 1D -1.20%",
+                "data_line": "外部/宏观指标：VIX 25.00点 日变 +10.00%；相关港股：恒生科技ETF 3.400港元 日变 -1.20%",
             }
         ],
         "errors": [],
         "ai": {
             "model": "deepseek-flash",
-            "text": "AI 总览：VIX 上行，港股科技承压。\n01|验证|VIX 上行且科技回调。",
+            "text": "【先看结论】VIX 明显上升，恒生科技同步回落，短线情绪偏弱。\n01｜部分吻合：VIX 上升，恒生科技下跌 1.2%。",
             "error": "",
         },
     }
@@ -413,8 +413,12 @@ def test_force_push_includes_market_top_volume(monkeypatch, tmp_path):
     assert "成交量 TOP30" in sent[0].text
     assert "自选股" in sent[0].text
     assert "A+H 两地上市 · H股成交量 TOP10" in sent[0].text
-    assert "跨市场传导 · 实时匹配与 AI 分析" in sent[0].text
-    assert "AI 总览：VIX 上行" in sent[0].text
+    assert "跨市场传导 · 盘面研判" in sent[0].text
+    assert "【盘面研判】" in sent[0].text
+    assert "VIX 明显上升，恒生科技同步回落" in sent[0].text
+    assert "驱动：" not in sent[0].text
+    assert "AI 分析" not in sent[0].text
+    assert "deepseek-flash" not in sent[0].text
     assert sent[0].title == "章鱼 AI"
 
 

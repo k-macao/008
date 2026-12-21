@@ -37,13 +37,13 @@
       parts.push('<div class="live-error">数据缺口：' + esc(errors.join("; ").slice(0, 300)) + "</div>");
     }
     if (ai.text) {
-      parts.push('<div class="live-meta-line"><b>AI 分析' + (ai.model ? "（" + esc(ai.model) + "）" : "") + "</b></div>");
+      parts.push('<div class="live-meta-line"><b>盘面研判</b></div>');
       parts.push('<pre class="ai-analysis">' + esc(ai.text) + "</pre>");
     } else if (ai.error) {
-      parts.push('<div class="live-error">AI 分析暂不可用：' + esc(ai.error) + "</div>");
+      parts.push('<div class="live-error">本轮研判暂缺：' + esc(ai.error) + "</div>");
     }
     if (cases.length) {
-      parts.push('<div class="live-meta-line"><b>20 条实时匹配</b></div>');
+      parts.push('<div class="live-meta-line"><b>指标对照（20 项）</b></div>');
       cases.forEach(function (item) {
         parts.push(
           '<div class="live-case">' +

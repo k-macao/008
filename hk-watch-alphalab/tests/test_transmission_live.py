@@ -55,9 +55,12 @@ def test_ai_prompt_contains_all_cases_and_strict_format():
     snapshot = build_transmission_snapshot(NOW, yahoo={}, specials={})
     prompt = build_ai_prompt(snapshot, NOW)
     assert "01" in prompt and "20" in prompt
-    assert "逐条研判" in prompt
+    assert "逐项观察" in prompt
     assert "数据不足" in prompt
-    assert "不要使用 Markdown 表格" in prompt
+    assert "不要 Markdown 表格" in prompt
+    assert "不要提及 AI、模型或生成过程" in prompt
+    assert "避免‘综合来看’‘值得注意的是’等套话" in prompt
+    assert "吻合、部分吻合、暂不吻合" in prompt
 
 
 def test_special_source_parsers():
@@ -111,6 +114,32 @@ def test_ai_request_uses_deepseek_api(monkeypatch):
     assert result["text"].startswith("【总览】")
     assert seen["authorization"] == "Bearer test-key"
     assert "deepseek-flash" in seen["body"]
+
+
+def test_ai_insufficient_balance_error_is_clean_and_actionable(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-key")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            402,
+            json={
+                "error": {
+                    "message": "Insufficient Balance (request_id: secret-request-id)",
+                    "type": "insufficient_balance_error",
+                    "code": "insufficient_balance_error",
+                }
+            },
+        )
+
+    result = generate_ai_analysis(
+        {"indicators": {}, "cases": [], "errors": []},
+        transport=httpx.MockTransport(handler),
+        now=NOW,
+    )
+    assert result["text"] == ""
+    assert result["error"] == "账户余额不足，暂缺本轮市场研判；充值或更换有额度的 API Key 后可恢复。"
+    assert "request_id" not in result["error"]
+    assert "{" not in result["error"]
 
 
 def test_yahoo_1d_change_uses_daily_closes_not_bad_meta():
