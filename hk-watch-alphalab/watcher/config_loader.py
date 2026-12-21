@@ -10,6 +10,9 @@ import yaml
 
 DEFAULT_SESSIONS = ("CONTINUOUS_AM", "CONTINUOUS_PM")
 
+# 每天 4 次微信推送（香港时间）：上午 10:15、午后开盘 13:15、午后中段 14:30、收盘前 15:45。
+DEFAULT_PUSH_SLOTS_HKT = ["10:15", "13:15", "14:30", "15:45"]
+
 
 @dataclass
 class Instrument:
@@ -81,7 +84,7 @@ class HealthConfig:
 class PushConfig:
     enabled: bool = True
     slot_times_hkt: list[str] = field(
-        default_factory=lambda: ["10:15", "13:15", "15:45"]
+        default_factory=lambda: list(DEFAULT_PUSH_SLOTS_HKT)
     )
     grace_minutes: int = 30
     force_env: str = "WATCH_FORCE_PUSH"
@@ -236,7 +239,7 @@ def load_settings(path: str | Path) -> Settings:
     )
     push = PushConfig(
         enabled=bool(push_raw.get("enabled", True)),
-        slot_times_hkt=[str(t) for t in (push_raw.get("slot_times_hkt") or ["10:15", "13:15", "15:45"])],
+        slot_times_hkt=[str(t) for t in (push_raw.get("slot_times_hkt") or list(DEFAULT_PUSH_SLOTS_HKT))],
         grace_minutes=int(push_raw.get("grace_minutes", 30)),
         force_env=str(push_raw.get("force_env", "WATCH_FORCE_PUSH")),
         include_transmission=bool(push_raw.get("include_transmission", False)),

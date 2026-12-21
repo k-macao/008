@@ -52,7 +52,15 @@ jobs:
         working-directory: hk-watch-alphalab
         run: python -m pytest -q
 
-      - name: Refresh dashboard data
+      # watcher.main --once fetches fresh quotes/bars first (plus Top30 / AH Top10 /
+      # transmission-live data when a push slot is due), writes the dashboard data
+      # files (docs/data/latest.json, state.json, transmission_live.json) to disk,
+      # and only then sends the WeChat/PushPlus push — data is updated before every
+      # push. The push result/sent-slot record is then written back to state.json
+      # so later cycles do not re-send. WeChat pushes run 4x/day at the HKT slots in
+      # watcher/config/settings.yaml (10:15 / 13:15 / 14:30 / 15:45); the */15 cron
+      # above already covers every slot.
+      - name: Refresh dashboard data, then push if a daily slot is due
         working-directory: hk-watch-alphalab
         env:
           pushplus_token: ${{ secrets.pushplus_token }}

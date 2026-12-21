@@ -51,10 +51,12 @@ health:
   max_jump_pct: 12
   jump_window_seconds: 120
 
-# 每天三次微信推送（香港时间）；GitHub Actions 盘中每 15 分钟刷新一次页面数据
+# 每天四次微信推送（香港时间）：上午 10:15、午后开盘 13:15、午后中段 14:30、收盘前 15:45；
+# GitHub Actions 盘中每 15 分钟刷新一次页面数据。每次推送前先抓取最新行情/榜单/传导数据
+# 并写入看板数据文件 (docs/data/latest.json 等)，落盘更新完成后才发微信（见 watcher/main.py run_cycle）。
 push:
   enabled: true
-  slot_times_hkt: ["10:15", "13:15", "15:45"]
+  slot_times_hkt: ["10:15", "13:15", "14:30", "15:45"]
   grace_minutes: 30
   include_transmission: true   # 推送内附「跨市场传导」20 条；需 PushPlus 会员 10 万字额度
 

@@ -7,7 +7,7 @@
 - 离线侧：`alphalab_task/` 把规则发现任务交给 Morgan Stanley MSML 的 AlphaLab。
 - 可选的日线研究补充：AlphaPilot 港股日线 + Yahoo 的 KRX 000660 日线基准，独立于 5 分钟 AlphaLab 数据集。
 - 实时侧：`watcher/` 以确定性方式计算因果指标、匹配规则、执行冷却去重、做数据健康守卫，并输出 DOS 复古风静态看板。
-- 自动化：GitHub Actions 盘中每 15 分钟刷新页面数据；每天 3 次（默认 10:15 / 13:15 / 15:45 HKT）通过 PushPlus 推送微信汇总，每次附带全市场成交量 Top30 分析 + A+H 两地上市公司 H 股成交量 Top10 + 跨市场传导 20 条框架。
+- 自动化：GitHub Actions 盘中每 15 分钟刷新页面数据；每天 4 次（默认 10:15 / 13:15 / 14:30 / 15:45 HKT）通过 PushPlus 推送微信汇总，每次附带全市场成交量 Top30 分析 + A+H 两地上市公司 H 股成交量 Top10 + 跨市场传导 20 条框架。每次推送前先抓取最新数据并写入看板数据文件，更新落盘后才发微信。
 
 > 本工程嵌入在 `k-macao/008` 仓库中，页面地址为
 > https://k-macao.github.io/008/ 。根目录 `.github/workflows/hk-watch.yml` 负责定时刷新和 Pages 发布。
@@ -98,8 +98,11 @@ python -m pytest -q                         # 离线测试
 
 - 工作流：仓库根目录 `.github/workflows/hk-watch.yml`（不在项目子目录内，因为 GitHub 只识别仓库根 workflow）。
 - 计划任务：`*/15 1-8 * * 1-5` UTC = 港股交易时段每 15 分钟一次（HKT 09:00–16:45）。
-- 每天 3 次微信推送：`settings.yaml` 的 `push.slot_times_hkt: [10:15, 13:15, 15:45]`；
+- 每天 4 次微信推送：`settings.yaml` 的 `push.slot_times_hkt: ["10:15", "13:15", "14:30", "15:45"]`（上午 / 午后开盘 / 午后中段 / 收盘前）；
   每次触发窗口宽 `grace_minutes: 30`，按日期记录已发时段避免重复。GitHub 调度可能延迟，宽窗口可容忍。
+  推送顺序固定为「先更新数据、再推送」：同一周期内先抓取行情/指标与推送专属数据（Top30、AH Top10、跨市场传导实时数据 + AI），
+  把最新数据写入 `docs/data/latest.json`、`state.json`、`transmission_live.json` 落盘，之后才调用 PushPlus 发送微信；
+  发送结果与已发时段再回写状态文件，由工作流随数据一并提交保存，保证后续周期不重复推送同一时段。
   每次推送包含目标盯盘摘要 + 港股成交量 Top30 + A+H 公司 H 股成交量 Top10 + 跨市场传导实时数据与 AI 分析；分别由 `top_volume.enabled` / `ah_volume.enabled` / `transmission_live.enabled` 控制。
 - 工作流动作：checkout → 安装依赖 → 跑离线测试 → `watcher.main --once` → 提交 `hk-watch-alphalab/docs`
   → 上传 Pages 产物 → `actions/deploy-pages`。
@@ -108,7 +111,7 @@ python -m pytest -q                         # 离线测试
   - `REFRESH_TOKEN` 或 `ths_token`（可选；有效的 iFinD refresh_token，工作流优先使用前者，过期时自动回退）
   - `deepseek_token`（可选但推荐；用于跨市场传导的 AI 分析，工作流会映射为 `DEEPSEEK_API_KEY`；缺失时仍会推送实时数据，但 AI 部分显示未配置）
 - `workflow_dispatch` 可手动触发：
-  - `force_summary=true`：立即发送一次汇总（验证推送；不会改变每天 3 次的时间表状态）；
+  - `force_summary=true`：立即发送一次汇总（验证推送；同样先更新数据再推送，不会改变每天 4 次的时间表状态）；
   - `no_push=true`：只更新页面不推送。
 - 页面：https://k-macao.github.io/008/ （首次启用 Pages 后生效；数据文件在 `hk-watch-alphalab/docs/data/`）。
 - 新栏目：https://k-macao.github.io/008/transmission.html （跨市场传导：20 个案例，VIX 与英伟达单独拆解，顶部看板可进入；页面顶部显示实时数据匹配与 AI 分析）。
@@ -231,14 +234,14 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 
 ## 6. 测试覆盖
 
-`python -m pytest -q`（97 项）覆盖：
+`python -m pytest -q`（100 项：99 passed, 1 skipped）覆盖：
 - 时段边界、周末/节假日/时区转换、竞价隔离；
 - 指标因果性：追加未来 bars、篡改未来价格、基准未来数据不能改变早期快照；
 - 竞价 bar 不污染 VWAP/ATR/量比；
 - 冷却、回落/回升重置、缺失/NaN 指标 fail-closed、暂停与竞价时段禁止触发；
 - 数据源解析（新浪/腾讯/THS/Yahoo）与主备回退；
 - 健康守卫延迟、心跳、跳价、恢复、状态持久化；
-- 主流程写出页面 JSON/状态、规则触发、每日三次推送窗口与暂停时推送内容抑制；
+- 主流程写出页面 JSON/状态、规则触发、每日四次推送窗口、推送前先落盘更新数据（通知发送时 `latest.json` 已是本周期新数据）与暂停时推送内容抑制；
 - 导出脚本与 AlphaLab workspace 准备；
 - AlphaPilot 代码映射、MCP 响应解析、过期 refresh token 刷新、AlphaPilot/Yahoo 日线对齐与日线数据集合并；
 - 港股成交量排行合并排序、部分数据源失败降级、量价/资金标签与推送消息中的 Top30 渲染。
