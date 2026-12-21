@@ -61,6 +61,8 @@ def _breadth_vote(top: dict[str, Any]) -> dict[str, Any]:
     name = "陈小群"
     style = "高辨识度龙头、情绪接力、顺势快进快出"
     summary = top.get("summary") or {}
+    if top.get("fallback_used"):
+        return _abstain(name, style, "成交榜为历史兜底数据，不用于本轮短线方向票。")
     total = _number(summary.get("count")) or 0
     advancers = _number(summary.get("advancers"))
     decliners = _number(summary.get("decliners"))
@@ -88,6 +90,8 @@ def _breadth_vote(top: dict[str, Any]) -> dict[str, Any]:
 def _leader_vote(top: dict[str, Any]) -> dict[str, Any]:
     name = "章建平（章盟主）"
     style = "主线热点题材、资金聚焦与趋势做多"
+    if top.get("fallback_used"):
+        return _abstain(name, style, "成交榜为历史兜底数据，不用于本轮主线强度投票。")
     rows = (top.get("rows") or [])[:5]
     if len(rows) < 3:
         return _abstain(name, style, "成交榜前排样本不足 3 只，无法判断是否出现资金聚焦的主线。")
@@ -126,7 +130,7 @@ def _macro_components(live: dict[str, Any]) -> tuple[int, list[str], int]:
     risk_score, evidence, available = 0, [], 0
     for key, label, kind in specs:
         item = indicators.get(key) or {}
-        if item.get("missing"):
+        if item.get("missing") or item.get("stale"):
             continue
         value, change = _number(item.get("value")), _number(item.get("change_1d_pct"))
         if value is None and change is None:
@@ -165,11 +169,14 @@ def _macro_vote(live: dict[str, Any]) -> dict[str, Any]:
 
 def _marks_vote(payload: dict[str, Any]) -> dict[str, Any]:
     name, style = "Howard Marks（霍华德·马克斯）", "市场周期、风险偏好与安全边际"
-    summary = (payload.get("top_volume") or {}).get("summary") or {}
+    top = payload.get("top_volume") or {}
+    summary = top.get("summary") or {}
     total = _number(summary.get("count")) or 0
     adv, dec = _number(summary.get("advancers")), _number(summary.get("decliners"))
     vix = ((payload.get("transmission_live") or {}).get("indicators") or {}).get("vix") or {}
     vix_value, vix_week = _number(vix.get("value")), _number(vix.get("change_5d_pct"))
+    if top.get("fallback_used") or vix.get("stale"):
+        return _abstain(name, style, "市场广度或 VIX 使用历史兜底数据，本轮不据此判断周期位置。")
     if not total or adv is None or dec is None or (vix_value is None and vix_week is None):
         return _abstain(name, style, "市场广度与波动率数据没有同时覆盖，无法判断周期位置。")
     breadth = (adv - dec) / total
@@ -191,7 +198,7 @@ def _dalio_vote(live: dict[str, Any]) -> dict[str, Any]:
     indicators = (live.get("indicators") or {})
     copper = indicators.get("copper") or {}
     copper_change = _number(copper.get("change_1d_pct"))
-    if copper_change is not None and not copper.get("missing"):
+    if copper_change is not None and not copper.get("missing") and not copper.get("stale"):
         available += 1
         score += 1 if copper_change >= 0.5 else -1 if copper_change <= -0.5 else 0
         evidence.append(f"COMEX 铜日变 {_pct(copper_change)}，作为增长周期辅助信号。")
@@ -212,6 +219,8 @@ def _soros_vote(top: dict[str, Any]) -> dict[str, Any]:
     total = _number(summary.get("count")) or 0
     adv, dec = _number(summary.get("advancers")), _number(summary.get("decliners"))
     rows = (top.get("rows") or [])[:5]
+    if top.get("fallback_used"):
+        return _abstain(name, style, "成交榜为历史兜底数据，不用于本轮价格趋势投票。")
     if not total or adv is None or dec is None or len(rows) < 3:
         return _abstain(name, style, "市场广度或领涨结构数据不足，无法观察价格与资金反馈。")
     rising = sum((_number(row.get("change_pct")) or 0) > 0 for row in rows)
@@ -232,10 +241,10 @@ def _druckenmiller_vote(live: dict[str, Any]) -> dict[str, Any]:
     name, style = "Stanley Druckenmiller（斯坦利·德鲁肯米勒）", "宏观趋势、流动性与价格确认"
     indicators = live.get("indicators") or {}
     index_keys = ("hsi", "hstech")
-    index_changes = [_number((indicators.get(key) or {}).get("change_1d_pct")) for key in index_keys]
-    index_changes = [value for value in index_changes if value is not None]
+    index_items = [indicators.get(key) or {} for key in index_keys]
+    index_changes = [_number(item.get("change_1d_pct")) for item in index_items]
     macro_score, macro_evidence, available = _macro_components(live)
-    if len(index_changes) < 2 or available < 2:
+    if any(item.get("stale") or item.get("missing") for item in index_items) or any(value is None for value in index_changes) or available < 2:
         return _abstain(name, style, "恒指、恒生科技及宏观风险指标未能同时覆盖，趋势缺少交叉确认。")
     average = sum(index_changes) / len(index_changes)
     if average >= 0.5 and macro_score >= 0:

@@ -9,6 +9,7 @@ import pytest
 
 from watcher.collectors.hk_market import (
     EASTMONEY_CLIST_HOSTS,
+    MarketScanError,
     fetch_ah_top_volume,
     fetch_hk_top_volume,
 )
@@ -178,6 +179,27 @@ def test_fetch_hk_top_volume_falls_back_to_alternate_host():
     )
     assert result["partial"] is False
     assert [row["code"] for row in result["rows"]] == ["03033.HK"]
+
+
+def test_total_eastmoney_failure_is_concise_and_does_not_leak_request_url():
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(502, text="temporary upstream error")
+
+    with pytest.raises(MarketScanError) as error:
+        fetch_hk_top_volume(
+            limit=1,
+            universe="hk_stocks",
+            transport=httpx.MockTransport(handler),
+        )
+    assert calls == len(EASTMONEY_CLIST_HOSTS)
+    assert "东方财富行情服务暂不可用" in str(error.value)
+    assert "节点" in str(error.value)
+    assert "push2.eastmoney.com" not in str(error.value)
+    assert "m:116+t:3" not in str(error.value)
 
 
 def test_fetch_hk_top_volume_rejects_invalid_options():
