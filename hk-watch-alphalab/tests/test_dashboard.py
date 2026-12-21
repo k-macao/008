@@ -20,8 +20,13 @@ def test_dashboard_writes_dos_assets_and_sanitizes_nan(tmp_path):
     style = (tmp_path / "docs" / "assets" / "style.css").read_text(encoding="utf-8")
     app = (tmp_path / "docs" / "assets" / "app.js").read_text(encoding="utf-8")
     transmission = (tmp_path / "docs" / "transmission.html").read_text(encoding="utf-8")
+    discussion = (tmp_path / "docs" / "discussion.html").read_text(encoding="utf-8")
+    discussion_js = (tmp_path / "docs" / "assets" / "discussion.js").read_text(encoding="utf-8")
     assert "章鱼 AI" in index and "scanlines" in index
     assert "transmission.html" in index
+    assert "discussion.html" in index
+    assert "七席风格讨论" in discussion
+    assert "investment_council.json" in discussion_js
     assert 'name="author" content="章鱼 AI"' in index
     assert "作者：章鱼 AI" in index
     assert "跨市场传导" in transmission

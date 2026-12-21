@@ -50,7 +50,7 @@ hk-watch-alphalab/
 ├── scripts/build_dataset.py    # 拉取真实 5m 行情并生成 AlphaLab parquet
 ├── scripts/build_alphapilot_daily.py  # AlphaPilot 日线 + Yahoo 基准日线
 ├── tests/                      # 无泄漏、时段、冷却、健康、数据源、主流程、导出测试
-├── docs/                       # GitHub Pages 产物（index.html + transmission.html + data/latest.json + state.json）
+├── docs/                       # GitHub Pages 产物（index.html + transmission.html + discussion.html + data/*.json）
 └── external/MSML/              # 稀疏克隆的 AlphaLab 上游（git 忽略）
 ```
 
@@ -114,7 +114,10 @@ python -m pytest -q                         # 离线测试
   - `force_summary=true`（手动运行默认勾选）：手动运行 yml 时先刷新并落盘数据、再自动推送一次汇总（不会改变每天 4 次的时间表状态）；取消勾选则只刷新页面不推送；
   - `no_push=true`：只更新页面数据、绝不推送（与 `force_summary` 同时设置时以 `no_push` 为准）。
 - 页面：https://k-macao.github.io/008/ （首次启用 Pages 后生效；数据文件在 `hk-watch-alphalab/docs/data/`）。
-- 新栏目：https://k-macao.github.io/008/transmission.html （跨市场传导：20 个案例，VIX 与英伟达单独拆解，顶部看板可进入；页面顶部显示实时数据匹配与 AI 分析）。
+- 跨市场传导栏目：https://k-macao.github.io/008/transmission.html （20 个案例，VIX 与英伟达单独拆解；页面展示最近一次推送时抓取的数据）。
+- 七席风格讨论：https://k-macao.github.io/008/discussion.html （七个原始风格席位基于同一份已落盘数据独立投票，并列出理由）。
+  长期价值席位所需的多年财报、估值、现金流、定价权等数据当前未完整接入时，会保留弃权记录，并从英文投资者风格库按数据适配性寻找候补：Howard Marks、Ray Dalio、George Soros、Stanley Druckenmiller 等；Warren Buffett、Charlie Munger、Peter Lynch、Benjamin Graham、Cathie Wood、John Bogle 等也列在库中，若缺少其风格所需数据则不强行投票。
+  至少 4 张有效票才达到讨论门槛，某一方向获有效票三分之二才显示合议方向，否则明确显示分歧或票数不足。规则模拟不代表相关人士本人观点，也不构成投资建议。
 - 每次工作流提交 docs 时不会再次触发自己；初始手动提交用 `[skip ci]` 避免旧测试工作流被无关改动触发。
 
 ### 推送与页面数据
@@ -234,7 +237,7 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 
 ## 6. 测试覆盖
 
-`python -m pytest -q`（103 项：102 passed, 1 skipped）覆盖：
+`python -m pytest -q`（107 项：106 passed, 1 skipped）覆盖：
 - 时段边界、周末/节假日/时区转换、竞价隔离；
 - 指标因果性：追加未来 bars、篡改未来价格、基准未来数据不能改变早期快照；
 - 竞价 bar 不污染 VWAP/ATR/量比；
@@ -246,7 +249,7 @@ python scripts/build_alphapilot_daily.py --start 2025-11-10 --end 2026-12-15
 - AlphaPilot 代码映射、MCP 响应解析、过期 refresh token 刷新、AlphaPilot/Yahoo 日线对齐与日线数据集合并；
 - 港股成交量排行合并排序、部分数据源失败降级、量价/资金标签与推送消息中的 Top30 渲染。
 - A+H 公司 H 股成交量排行、A/H 双市场代码映射、H 股成交量排序与推送消息中的 AH Top10 渲染。
-- 跨市场传导实时快照、BDI/GGR 解析、AI 提示词与缺少密钥时的降级；网页实时 JS 与推送中的“实时匹配 + AI 分析”渲染。
+- 跨市场传导实时快照、BDI/GGR 解析、市场简报生成与缺少密钥时的降级；七席风格讨论的独立规则投票、证据理由、弃权/法定票数/分歧处理及 Pages 渲染。
 
 ## 7. 重要限制与安全说明
 
