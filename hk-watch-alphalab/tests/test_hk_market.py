@@ -164,6 +164,7 @@ def test_fetch_hk_top_volume_returns_partial_list_when_one_universe_fails():
     assert calls.count("m:116+t:3") == len(EASTMONEY_CLIST_HOSTS)
     assert result["partial"] is True
     assert result["errors"]
+    assert result["requested_limit"] == 1
     assert [row["code"] for row in result["rows"]] == ["03033.HK"]
 
 
@@ -313,6 +314,7 @@ def test_fetch_ah_top_volume_sorts_by_h_share_volume():
     assert result["rows"][0]["h_price"] == 10.0
     assert result["rows"][0]["a_price"] == 12.0
     assert result["sort_by"] == "h_volume"
+    assert result["requested_limit"] == 3
     assert result["summary"]["count"] == 3
     assert result["summary"]["total_h_volume"] == pytest.approx(4_500_000)
     assert result["summary"]["top_h_volume"]["name"] == "中国银行"

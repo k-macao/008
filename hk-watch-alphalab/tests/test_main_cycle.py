@@ -581,8 +581,10 @@ def test_run_cycle_handles_total_ranking_failure_concisely(monkeypatch, tmp_path
     if cache_available:
         top_cache = _top_volume_fixture()
         top_cache["as_of"] = cached_at.isoformat()
+        top_cache["requested_limit"] = 30
         ah_cache = _ah_top_volume_fixture()
         ah_cache["as_of"] = cached_at.isoformat()
+        ah_cache["requested_limit"] = 10
         (data_dir / "top_volume_cache.json").write_text(json.dumps(top_cache), encoding="utf-8")
         (data_dir / "ah_top_volume_cache.json").write_text(json.dumps(ah_cache), encoding="utf-8")
     sent = []

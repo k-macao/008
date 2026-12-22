@@ -23,13 +23,17 @@ def test_market_rank_cache_is_used_only_within_max_age_and_marked_stale(tmp_path
     cached = {
         "as_of": "2026-12-21T14:30:00+08:00",
         "source": "eastmoney",
+        "universe": "hk_stocks_etfs",
+        "sort_by": "volume",
+        "requested_limit": 30,
         "partial": False,
         "rows": [{"code": "00001.HK"}],
         "summary": {"count": 1},
     }
     (data_dir / "top_volume_cache.json").write_text(json.dumps(cached), encoding="utf-8")
 
-    result = _load_cached_market_snapshot(tmp_path, "top_volume", NOW)
+    request = {"universe": "hk_stocks_etfs", "sort_by": "volume", "requested_limit": 30}
+    result = _load_cached_market_snapshot(tmp_path, "top_volume", NOW, expected=request)
     assert result is not None
     assert result["rows"] == cached["rows"]
     assert result["source"] == "eastmoney"
@@ -39,9 +43,16 @@ def test_market_rank_cache_is_used_only_within_max_age_and_marked_stale(tmp_path
     assert result["partial"] is True
     assert "上次有效数据" in result["errors"][0]
 
+    wrong_sort = {**cached, "sort_by": "turnover"}
+    (data_dir / "top_volume_cache.json").write_text(json.dumps(wrong_sort), encoding="utf-8")
+    assert _load_cached_market_snapshot(tmp_path, "top_volume", NOW, expected=request) is None
+    wrong_limit = {**cached, "requested_limit": 10}
+    (data_dir / "top_volume_cache.json").write_text(json.dumps(wrong_limit), encoding="utf-8")
+    assert _load_cached_market_snapshot(tmp_path, "top_volume", NOW, expected=request) is None
+
     expired = {**cached, "as_of": "2026-12-15T14:30:00+08:00"}
     (data_dir / "top_volume_cache.json").write_text(json.dumps(expired), encoding="utf-8")
-    assert _load_cached_market_snapshot(tmp_path, "top_volume", NOW) is None
+    assert _load_cached_market_snapshot(tmp_path, "top_volume", NOW, expected=request) is None
 
 
 def test_missing_live_indicator_uses_recent_snapshot_with_age_and_label():
