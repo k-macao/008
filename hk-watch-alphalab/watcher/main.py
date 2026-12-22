@@ -158,15 +158,21 @@ def _snapshot_age_minutes(
 
 
 def _load_cached_market_snapshot(
-    docs_dir: Path, key: str, now: datetime
+    docs_dir: Path,
+    key: str,
+    now: datetime,
+    *,
+    expected: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Use the last complete ranking only when recent; keep its true timestamp."""
+    """Reuse only a recent complete ranking for the same query; preserve its timestamp."""
     cache_path = docs_dir / "data" / f"{key}_cache.json"
     cached = _read_json_file(cache_path)
     latest = _read_json_file(docs_dir / "data" / "latest.json")
     candidates = [cached, latest.get(key) if isinstance(latest, dict) else None]
     for value in candidates:
         if not isinstance(value, dict) or not value.get("rows") or value.get("fallback_used"):
+            continue
+        if expected and any(value.get(name) != expected_value for name, expected_value in expected.items()):
             continue
         age = _snapshot_age_minutes(value.get("as_of"), now)
         if age is None:
@@ -1559,7 +1565,16 @@ def run_cycle(
                     now=now_hkt,
                 )
             except Exception as exc:  # noqa: BLE001 - keep the regular summary push
-                cached = _load_cached_market_snapshot(docs_path, "top_volume", now_hkt)
+                cached = _load_cached_market_snapshot(
+                    docs_path,
+                    "top_volume",
+                    now_hkt,
+                    expected={
+                        "universe": settings.top_volume.universe,
+                        "sort_by": settings.top_volume.sort_by,
+                        "requested_limit": settings.top_volume.top_n,
+                    },
+                )
                 if cached:
                     payload["top_volume"] = cached
                 else:
@@ -1593,7 +1608,16 @@ def run_cycle(
                     now=now_hkt,
                 )
             except Exception as exc:  # noqa: BLE001 - keep the regular summary push
-                cached = _load_cached_market_snapshot(docs_path, "ah_top_volume", now_hkt)
+                cached = _load_cached_market_snapshot(
+                    docs_path,
+                    "ah_top_volume",
+                    now_hkt,
+                    expected={
+                        "universe": "ah",
+                        "sort_by": "h_volume",
+                        "requested_limit": settings.ah_volume.top_n,
+                    },
+                )
                 if cached:
                     payload["ah_top_volume"] = cached
                 else:
