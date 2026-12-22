@@ -14,7 +14,8 @@ import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from html import unescape as html_unescape
 from pathlib import Path
 from typing import Any, Callable
@@ -185,6 +186,25 @@ def _number(value: Any) -> float | None:
         return None
 
 
+def _retry_delay_seconds(response: httpx.Response, attempt: int) -> float:
+    """Honor Retry-After where valid, while bounding retries to avoid long stalls."""
+    fallback = 0.2 * (attempt + 1)
+    retry_after = response.headers.get("Retry-After")
+    if not retry_after:
+        return fallback
+    try:
+        delay = float(retry_after)
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(retry_after)
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=timezone.utc)
+            delay = (retry_at - datetime.now(timezone.utc)).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            return fallback
+    return min(5.0, max(0.0, delay))
+
+
 def _request_get(
     client: httpx.Client,
     url: str,
@@ -195,6 +215,7 @@ def _request_get(
     """Retry transient upstream failures briefly before using snapshot fallback."""
     last_error: httpx.HTTPError | None = None
     for attempt in range(3):
+        delay = 0.2 * (attempt + 1)
         try:
             response = client.get(url, headers=headers, params=params)
             response.raise_for_status()
@@ -203,10 +224,11 @@ def _request_get(
             if exc.response.status_code not in {408, 425, 429, 500, 502, 503, 504}:
                 raise
             last_error = exc
+            delay = _retry_delay_seconds(exc.response, attempt)
         except httpx.TransportError as exc:
             last_error = exc
         if attempt < 2:
-            time.sleep(0.2 * (attempt + 1))
+            time.sleep(delay)
     assert last_error is not None
     raise last_error
 

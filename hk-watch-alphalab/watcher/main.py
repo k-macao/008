@@ -63,6 +63,11 @@ from watcher.outputs.notifier import NotificationMessage, Notifier
 
 log = logging.getLogger("hk_watch")
 MAX_FALLBACK_AGE = timedelta(hours=96)
+# 官方月度序列通常在下一次发布前仍是最新可得值；保留更长但仍有限的兜底窗。
+INDICATOR_FALLBACK_MAX_AGE = {
+    "ggr": timedelta(days=45),
+    "cpi": timedelta(days=45),
+}
 
 # 每天 4 次自动推送（香港时间）：10:15 / 13:15 / 14:30 / 15:45；
 # 实际以 settings.yaml 的 push.slot_times_hkt 为准，此处仅作缺省回退。
@@ -133,7 +138,11 @@ def _read_json_file(path: Path) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-def _snapshot_age_minutes(value: Any, now: datetime) -> int | None:
+def _snapshot_age_minutes(
+    value: Any,
+    now: datetime,
+    max_age: timedelta = MAX_FALLBACK_AGE,
+) -> int | None:
     if not value:
         return None
     try:
@@ -143,7 +152,7 @@ def _snapshot_age_minutes(value: Any, now: datetime) -> int | None:
     if timestamp.tzinfo is None:
         timestamp = timestamp.replace(tzinfo=HKT)
     age = (now.astimezone(HKT) - timestamp.astimezone(HKT)).total_seconds()
-    if age < -300 or age > MAX_FALLBACK_AGE.total_seconds():
+    if age < -300 or age > max_age.total_seconds():
         return None
     return max(0, int(age // 60))
 
@@ -190,7 +199,9 @@ def _merge_transmission_fallback(
         source_time = (
             old.get("stale_as_of") or old.get("as_of") or (previous or {}).get("as_of")
         )
-        age = _snapshot_age_minutes(source_time, now)
+        age = _snapshot_age_minutes(
+            source_time, now, INDICATOR_FALLBACK_MAX_AGE.get(indicator_id, MAX_FALLBACK_AGE)
+        )
         if age is None:
             continue
         cached = copy.deepcopy(old)
@@ -231,7 +242,9 @@ def _stale_transmission_snapshot(previous: dict[str, Any] | None, now: datetime)
         if not isinstance(item, dict) or item.get("missing"):
             continue
         source_time = item.get("stale_as_of") or item.get("as_of") or previous.get("as_of")
-        item_age = _snapshot_age_minutes(source_time, now)
+        item_age = _snapshot_age_minutes(
+            source_time, now, INDICATOR_FALLBACK_MAX_AGE.get(indicator_id, MAX_FALLBACK_AGE)
+        )
         if item_age is None:
             continue
         base_display = str(item.get("fresh_display") or item.get("display") or item.get("label") or indicator_id)
