@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-24T22:53:58.056285+08:00",
-  "now_hkt": "2026-12-24T22:53:58.056285+08:00",
-  "session": "CLOSED",
-  "session_label": "休市",
-  "market_open": false,
+  "generated_at": "2026-12-25T15:30:16.689378+08:00",
+  "now_hkt": "2026-12-25T15:30:16.689378+08:00",
+  "session": "CONTINUOUS_PM",
+  "session_label": "午盘连续交易",
+  "market_open": true,
   "watchlist_version": "2026.12.16-v1",
   "rules_version": "2026.12.15-v1",
   "rules_generated_by": "manual-baseline",
@@ -59,27 +59,27 @@
     }
   ],
   "health": {
-    "healthy": true,
-    "paused": false,
-    "stale": false,
+    "healthy": false,
+    "paused": true,
+    "stale": true,
     "no_heartbeat": false,
     "jump": false,
-    "delay_seconds": 38702.056285,
+    "delay_seconds": 98480.689378,
     "heartbeat_age_seconds": 0.0,
-    "reason": "非交易时段，不判定行情延迟",
+    "reason": "行情时间戳延迟 98480.7s > 10s",
     "source": "sina",
-    "market_open": false,
+    "market_open": true,
     "events": [],
     "by_symbol": {
       "07709.HK": {
-        "healthy": true,
-        "paused": false,
-        "stale": false,
+        "healthy": false,
+        "paused": true,
+        "stale": true,
         "no_heartbeat": false,
         "jump": false,
-        "delay_seconds": 38702.056285,
+        "delay_seconds": 98480.689378,
         "heartbeat_age_seconds": 0.0,
-        "reason": "非交易时段，不判定行情延迟",
+        "reason": "行情时间戳延迟 98480.7s > 10s",
         "source": "sina"
       }
     }
@@ -92,8 +92,8 @@
       "currency": "HKD",
       "leverage": 2.0,
       "benchmark": "KRX:000660",
-      "session": "CLOSED",
-      "session_label": "休市",
+      "session": "CONTINUOUS_PM",
+      "session_label": "午盘连续交易",
       "quote": {
         "price": 13.68,
         "change": -0.12,
@@ -277,8 +277,8 @@
       "code": "KRX:000660",
       "name": "SK海力士",
       "currency": "KRW",
-      "session": "CLOSED",
-      "session_label": "休市",
+      "session": "CONTINUOUS_PM",
+      "session_label": "午盘连续交易",
       "quote": {
         "price": 1178000.0,
         "change": 1000.0,
@@ -287,7 +287,7 @@
         "high": 1208000.0,
         "low": 1171000.0,
         "prev_close": 1177000.0,
-        "volume": 1889243.0,
+        "volume": 1938128.0,
         "turnover": 0.0,
         "timestamp": "2026-12-24T14:30:03+08:00",
         "source": "tencent",
@@ -474,11 +474,11 @@
     {
       "kind": "SYSTEM_HEALTH",
       "rule_id": "SYSTEM_HEALTH",
-      "rule_name": "行情恢复",
+      "rule_name": "行情健康告警",
       "symbol": "07709.HK",
-      "priority": "MEDIUM",
-      "timestamp": "2026-12-24T22:53:58.056285+08:00",
-      "message": "07709.HK 行情恢复；业务告警恢复",
+      "priority": "HIGH",
+      "timestamp": "2026-12-25T15:30:16.689378+08:00",
+      "message": "07709.HK 行情时间戳延迟 98480.7s > 10s；业务告警暂停",
       "metrics": {}
     }
   ],
@@ -491,7 +491,7 @@
       "15:45"
     ],
     "sent_today": [],
-    "next_slot": "12-25 10:15",
+    "next_slot": "15:45",
     "last_summary_at": "2026-12-23T14:57:46.924652+08:00",
     "last_result": "pushplus:OK(accepted data=ccccbb8a3ce74d27b78050a18369d502)"
   },
