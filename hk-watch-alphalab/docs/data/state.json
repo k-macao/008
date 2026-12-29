@@ -10,10 +10,13 @@
       ],
       "2026-12-28": [
         "15:45"
+      ],
+      "2026-12-29": [
+        "15:45"
       ]
     },
-    "last_summary_at": "2026-12-28T15:52:21.370857+08:00",
-    "last_result": "pushplus:OK(accepted data=b99f54bcde5740f0b7e02263fb5e6ebc)"
+    "last_summary_at": "2026-12-29T15:58:04.478926+08:00",
+    "last_result": "pushplus:OK(accepted data=16e53a7ed8e64f7bb0484281425b0ef7)"
   },
   "health": {
     "paused_by_symbol": {
@@ -22,13 +25,13 @@
   },
   "health_guards": {
     "07709.HK": {
-      "last_data_ts": "2026-12-28T16:08:10+08:00",
-      "last_observation_wall": "2026-12-29T02:46:47.075846+08:00",
-      "last_price": 12.51,
-      "last_price_ts": "2026-12-29T02:46:47.075846+08:00",
+      "last_data_ts": "2026-12-29T15:58:03+08:00",
+      "last_observation_wall": "2026-12-29T15:58:04.478926+08:00",
+      "last_price": 13.15,
+      "last_price_ts": "2026-12-29T15:58:04.478926+08:00",
       "was_paused": false,
       "source": "sina"
     }
   },
-  "last_cycle_at": "2026-12-29T02:46:47.075846+08:00"
+  "last_cycle_at": "2026-12-29T15:58:04.478926+08:00"
 }
