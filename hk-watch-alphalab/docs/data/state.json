@@ -23,18 +23,18 @@
   },
   "health": {
     "paused_by_symbol": {
-      "07709.HK": true
+      "07709.HK": false
     }
   },
   "health_guards": {
     "07709.HK": {
       "last_data_ts": "2026-12-31T12:08:33+08:00",
-      "last_observation_wall": "2027-01-01T15:57:52.446438+08:00",
+      "last_observation_wall": "2027-01-02T00:33:12.230802+08:00",
       "last_price": 12.04,
-      "last_price_ts": "2027-01-01T15:57:52.446438+08:00",
+      "last_price_ts": "2027-01-02T00:33:12.230802+08:00",
       "was_paused": true,
       "source": "sina"
     }
   },
-  "last_cycle_at": "2027-01-01T15:57:52.446438+08:00"
+  "last_cycle_at": "2027-01-02T00:33:12.230802+08:00"
 }
