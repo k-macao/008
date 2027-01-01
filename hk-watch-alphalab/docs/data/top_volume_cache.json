@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-31T15:47:23.469244+08:00",
+  "as_of": "2027-01-01T15:57:52.446438+08:00",
   "source": "eastmoney",
   "universe": "hk_stocks_etfs",
   "universe_label": "港股股票+ETF/REIT",
@@ -230,13 +230,13 @@
       "volume": 126627877.0,
       "turnover": 460185872.0,
       "amplitude_pct": 8.01,
-      "turnover_rate": 0.91,
+      "turnover_rate": 0.9,
       "pe": -38.63,
       "volume_ratio": 0.99,
       "market_cap": 57779491482.0,
       "main_inflow": 50914611.0,
       "main_inflow_pct": 11.06,
-      "signal": "量平涨·换手0.91%·主力流入"
+      "signal": "量平涨·换手0.90%·主力流入"
     },
     {
       "rank": 13,
